@@ -43,6 +43,8 @@
   <script defer src="learn.js"></script>
   <link rel="stylesheet" href="workspace.css">
   <script defer src="workspace.js"></script>
+  <link rel="stylesheet" href="reading.css">
+  <script defer src="reading.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -359,6 +361,7 @@
       <button data-value="sans">黑体</button><button data-value="serif">宋体</button>
       <button data-value="kai">楷体</button><button data-value="custom">自选</button>
     </div></div>
+    <button type="button" id="flowButton" class="row link-row" data-icon="book">沉浸阅读</button>
     <button type="button" id="typeStudio" class="row link-row" data-icon="tune">中文排版与方案</button>
     <label class="row" id="fontRow" hidden><span>本机字体</span>
       <input type="text" id="customFont" list="availableFonts" maxlength="96" autocomplete="off" placeholder="输入或选择字体"><datalist id="availableFonts"></datalist>
@@ -377,7 +380,7 @@
     </div></div>
     <small id="fixedLayout" hidden>当前文件含有独立视图，暂时使用滚动布局。</small>
     <div class="row"><span>翻页动画</span><div class="choices" data-pref="turn">
-      <button data-value="none">无</button><button data-value="slide">平移</button><button data-value="fade">淡入</button>
+      <button data-value="none">无</button><button data-value="slide">平移</button><button data-value="fade">淡入</button><button data-value="leaf">翻书</button>
     </div></div>
     <label class="row adjust"><span>阅读速度</span><input type="range" data-option="speed" min="1" max="10" step="1"><output></output></label>
     <div class="row"><button id="startAuto" class="secondary" data-icon="play">自动滚动</button><span id="speedHint"></span></div>

@@ -426,6 +426,8 @@ class DesktopTest
         await Until("window.perf?.count>0 && perf.workers>=1 && perf.ready","library diagnostics");
         await Js("api('rebuild').then(()=>window.refreshed=true)");
         await Until("window.refreshed && reader.current?.title==='夏季大三角'","full index rebuild");
+        await Js("flow.open()");await Click("#flow-ring");await Click("#flowPanel .primary");
+        await Until("$t('#readingProgress').classList.contains('ring')","focus options");
         await Editions();
         await Click("#deskToggle");
         await Until("$t('#deskPicker[open] .desk-grid').children.length===6","six workspace layouts");

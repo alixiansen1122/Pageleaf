@@ -213,6 +213,7 @@
     for(const key of ['threads','cacheMiB'])if(Number.isInteger(raw[key]))prefs[key]=raw[key];
     prefs.toolbar=controls.validate(raw.toolbar);
     prefs.print=window.printStyle.clean(raw.print);
+    for(const k of ['flow','keymap','shell'])prefs[k]=raw[k]||{};
     prefs.editions=raw.editions||{};
     prefs.style=raw.style||'classic';prefs.pack=raw.pack||null;
     for(const side of ['leftWidth','rightWidth'])if(Number.isFinite(raw[side])&&raw[side])prefs[side]=bounded(raw[side],186,440);
@@ -257,7 +258,7 @@
     $('resume').checked=prefs.resume;$('previewToggle').checked=prefs.preview;
     window.printStyle.apply(prefs.print);
     if(current)pager.sync();
-    pager.updateAuto();studio.apply();desktop.sync();controls.update();
+    pager.updateAuto();studio.apply();desktop.sync();controls.update();flow.apply();
   }
   function updateStyle(values,slow=false) {
     const fraction=progress();

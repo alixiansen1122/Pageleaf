@@ -93,7 +93,9 @@
       const effect=ui.prefs.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches?'none':ui.prefs.turn;
       if(animated&&effect!=='none'&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
         const shift=paged()?'translateX('+(pageDir*18)+'px)':'translateY('+(pageDir*22)+'px)';
-        motion=spread.animate([{opacity:effect==='fade'?.18:.6,transform:effect==='slide'?shift:'none'},{opacity:1,transform:'none'}],{duration:200,easing:'cubic-bezier(.22,.67,.3,1)'});
+        if(effect==='leaf'){
+          motion=spread.animate([{transform:'perspective(1500px) rotateY('+(pageDir*19)+'deg)',transformOrigin:pageDir>0?'left':'right',filter:'brightness(.88)',opacity:.38},{transform:'perspective(1500px) rotateY(0)',opacity:1,filter:'brightness(1)'}],{duration:325,easing:'cubic-bezier(.2,.65,.2,1)'});
+        }else motion=spread.animate([{opacity:effect==='fade'?.18:.6,transform:effect==='slide'?shift:'none'},{opacity:1,transform:'none'}],{duration:200,easing:'cubic-bezier(.22,.67,.3,1)'});
       }
       ui.scrolled();return true;
     }

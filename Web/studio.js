@@ -3,10 +3,11 @@
 window.createStudio=ui=>{
   const {panel,el,button,publish}=library,$=id=>document.getElementById(id);
   const presets={
-    classic:['经典','舒展的阅读空间',null],
+    classic:['原生现代','清晰边界与系统配色',null],
     pro:['专业','紧凑导航与小字号信息栏',null],
     zen:['静读','收起两侧工具，聚焦正文',null],
-    library:['藏书','暖纸与宋体书页',null]
+    library:['藏书','暖纸与宋体书页',null],
+    antique:['古典书房','宣纸、楷体和竖排',null]
   };
   const fields={accent:'链接色',paper:'纸色',body:'正文',rail:'侧栏',ink:'标题'};
   const base=()=>Object.fromEntries(Object.keys(fields).map(k=>[k,getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()]));
@@ -89,9 +90,11 @@ window.createStudio=ui=>{
       const b=button(label,()=>{
         Object.assign(ui.prefs,{style:key,left:key!=='zen',right:key!=='zen'});
         ui.prefs.pack=null;
-        const kind=key==='library'?'warm':'light';
+        ui.prefs.print=printStyle.clean(key==='antique'?{fiber:true,vertical:true,spacing:.065,rules:true}:key==='library'?{indent:true,head:true}:{});
+        ui.prefs.layout='scroll';
+        const kind=['library','antique'].includes(key)?'warm':'light';
         document.querySelector('#settingsBox [data-value='+kind+']').click();
-        document.querySelector('#stylePanel [data-value='+(key==='library'?'serif':'sans')+']').click();
+        document.querySelector('#stylePanel [data-value='+(key==='library'?'serif':key==='antique'?'kai':'sans')+']').click();
         save();dlg.close();
       });
       b.append(el('small',desc));b.classList.toggle('selected',ui.prefs.style===key);

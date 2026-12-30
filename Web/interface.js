@@ -97,6 +97,8 @@ window.createInterface=(ui,host)=>{
   register('keys','键盘快捷键','keyboard',()=>ui.present('keysBox'),'Ctrl /');
   register('leave','关闭当前笔记库','exit',page('leave'),'',inBook);
   register('palette','命令面板','command',palette,'Ctrl P');
+  for(const [id,title,icon,alias,readerOnly] of window.leafCommands)
+    register(id,title,icon,()=>window[id].open(),'',readerOnly?reading:inBook,alias);
   const lookup=new Map(commands.map(c=>[c.id,c]));
   let matches=[],selected=0;
   function run(c){
