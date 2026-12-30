@@ -300,6 +300,10 @@ class DesktopTest
         await Shot("review");
         await Click("#studyMain [data-rating=good]");
         await Until("!$t('#studyMain [data-rating=good]')","card rescheduled");
+        await Until("reader.vault.study.marks[0].card.fsrs?.stability===2.4","FSRS initial interval");
+        await Js("window.practice.open()");
+        await Until("$t('#practicePlan canvas')","study plan chart");
+        await Shot("practice");
         await Js("window.workPages.close()");
     }
     static async Task Formats(string root){

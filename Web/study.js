@@ -280,7 +280,7 @@
     return [start,end];
   }
   function clearRanges() {
-    for(const k of [...Object.keys(colors),'comment','focus'])CSS.highlights?.delete('study-'+k);
+    for(const k of [...Object.keys(colors),'comment','focus','underline','wave','bookmark'])CSS.highlights?.delete('study-'+k);
     ranges.clear();changedText.clear();
   }
   function paint() {
@@ -302,8 +302,9 @@
       ranges.set(m.id,range);
       if(textModel().text.slice(...pos)!==m.quote)changedText.add(m.id);
       if(!CSS.highlights)continue;
-      (groups[m.color]??=new Highlight()).add(range);
-      if(m.comment)(groups.comment??=new Highlight()).add(range);
+      const style=['underline','wave','bookmark'].includes(m.style)?m.style:m.color;
+      (groups[style]??=new Highlight()).add(range);
+      if(m.comment&&style===m.color)(groups.comment??=new Highlight()).add(range);
     }
     for(const [name,group] of Object.entries(groups)){
       group.priority=name==='comment'?-3:-4;CSS.highlights.set('study-'+name,group);
@@ -382,8 +383,24 @@
       const card=btn(existing?.card?'编辑卡片':'制卡','review',()=>compose(true));
       comment.id='studyComment';card.id='studyMakeCard';
       toolbar.append(palette(existing?.color,color=>{
-        hideToolbar(true);commit(existing?{...existing,color}:draft(anchor,color));
+        hideToolbar(true);commit(existing?{...existing,color,style:'fill'}:draft(anchor,color));
       }),el('i','st-divider'),comment,card);
+      const bookmark=btn('段落书签','book',()=>{
+        const saved=asRange(anchor.start,anchor.start+anchor.quote.length);
+        const block=saved?.startContainer.parentElement.closest('p,li,blockquote,h1,h2,h3,h4,td,pre');
+        let target=anchor;
+        if(block&&!anchor.page){
+          const r=new Range();r.selectNodeContents(block);
+          const paragraph=selectionAnchor(r);
+          if(paragraph&&paragraph.quote.length<=12000)target=paragraph;
+        }
+        hideToolbar(true);
+        if(marked().some(m=>m.style==='bookmark'&&m.start===target.start&&m.quote===target.quote)){
+          message('此段已有书签');return;
+        }
+        commit({...draft(target),style:'bookmark'});message('已保存到段落书签');
+      });
+      bookmark.id='paragraphPin';toolbar.append(bookmark);
       if(existing)toolbar.append(el('i','st-divider'),tool('管理划线','notes',()=>compose(false)));
     }
     toolbar.hidden=false;
@@ -465,6 +482,8 @@
     const text=area('studyText','批注',mark.comment||'',3,8000,'记录你的想法…');
     const front=area('studyFront','卡片正面',card.front,2,1200),back=area('studyBack','卡片背面',card.back,3,12000);
     const panel=el('div','st-card-fields',el('label','','正面 · 问题',front),el('label','','背面 · 答案',back));
+    const fields=practice.editor(card,panel,front,back,mark);
+    const style=select('划线样式',{fill:'高亮',underline:'下划线',wave:'波浪线',bookmark:'段落书签'},mark.style||'fill',()=>{});
     const toggle=el('input');toggle.type='checkbox';toggle.checked=!!(withCard||mark.card);toggle.id='studyCardToggle';
     let color=mark.color;
     const quote=el('blockquote','st-quote',mark.quote);quote.dataset.color=color;
@@ -472,7 +491,7 @@
       color=key;quote.dataset.color=key;
       for(const b of picker.children)b.setAttribute('aria-pressed',String(b.dataset.color===key));
     });
-    body.append(el('div','st-row',el('span','st-source',mark.path),picker),quote,
+    body.append(el('div','st-row',el('span','st-source',mark.path),style,picker),quote,
       el('label','st-comment-label','批注',text),el('label','st-checkbox',toggle,'加入复习卡片'),panel);
     const sync=()=>{
       panel.hidden=!toggle.checked;heading.textContent=toggle.checked?(mark.card?'编辑复习卡片':'制作复习卡片'):(found?'编辑划线':'添加批注');
@@ -493,8 +512,12 @@
       if(mark.card&&!toggle.checked&&!approved){
         approved=true;warning.textContent='移除此卡片会清除它的复习进度。再次点击保存即可确认。';return;
       }
-      const updated={...mark,color,comment:text.value.trim()};
-      if(toggle.checked)updated.card={...card,front:front.value.trim(),back:back.value.trim()};
+      if(toggle.checked&&!fields.valid()){warning.textContent='请在原文中选择一张本地插图。';return}
+      const updated={...mark,color,style:style.value,comment:text.value.trim()};
+      if(toggle.checked){
+        updated.card={...card,front:front.value.trim(),back:back.value.trim()};
+        fields.apply(updated);
+      }
       else delete updated.card;
       close();commit(updated);
     }
@@ -587,7 +610,7 @@
   function showNotes() {
     const find=el('input');find.type='text';find.placeholder='搜索摘录、批注、笔记名';find.value=query;
     find.setAttribute('aria-label','搜索划线与批注');find.id='studySearch';
-    const scope=select('范围',{all:'全部摘录',here:'当前文章',comments:'有批注',cards:'已制卡',unmade:'未制卡'},type,v=>{type=v;refresh();});
+    const scope=select('范围',{all:'全部摘录',here:'当前文章',comments:'有批注',cards:'已制卡',unmade:'未制卡',bookmarks:'段落书签'},type,v=>{type=v;refresh();});
     const color=select('划线颜色',{all:'所有颜色',...colors},filter,v=>{filter=v;refresh();});
     const exportButton=btn('导出 Markdown','export',()=>exportNotes(matches));
     exportButton.id='studyExport';
@@ -598,8 +621,8 @@
       const q=query.trim().toLocaleLowerCase();
       matches=state.marks.filter(m=>(filter==='all'||filter===m.color)
         &&(type==='all'||type==='here'&&m.path===activePath||type==='comments'&&m.comment||
-          type==='cards'&&m.card||type==='unmade'&&!m.card)
-        &&(!q||[m.path,title(m.path),m.quote,m.comment].some(s=>s?.toLocaleLowerCase().includes(q))));
+          type==='cards'&&m.card||type==='unmade'&&!m.card||type==='bookmarks'&&m.style==='bookmark')
+        &&(!q||[m.path,title(m.path),m.quote,m.comment,m.group,m.tags].some(s=>typeof s==='string'&&s.toLocaleLowerCase().includes(q))));
       caption.textContent=matches.length+' 条划线，来自 '+new Set(matches.map(m=>m.path)).size+' 篇笔记';
       exportButton.disabled=!matches.length;list.replaceChildren();
       if(!matches.length)list.append(state.marks.length?
@@ -781,20 +804,13 @@
     else notify('当前笔记库没有其他文章。');
   }
   const grades={again:'忘记',hard:'困难',good:'记得',easy:'轻松'};
-  function schedule(card,rating,now) {
-    const steps=[1,3,7,14,30,60,120],level=bounded(card.level||0,0,steps.length-1);
-    if(rating==='again')return {level:0,due:now+10*minutes,label:'10 分钟'};
-    if(rating==='hard'&&level===0)return {level:0,due:now+6*60*minutes,label:'6 小时'};
-    const days=rating==='hard'?Math.max(1,Math.round(steps[level]/2)):
-      steps[Math.min(level+(rating==='easy'?1:0),steps.length-1)];
-    const next=rating==='hard'?level:Math.min(level+(rating==='easy'?2:1),steps.length-1);
-    return {level:next,due:dayShift(now,days),label:days+' 天'};
-  }
+  const schedule=(card,rating,now)=>practice.schedule(card,rating,now,vault);
   let undo=null;
   function grade(mark,rating) {
     const now=Date.now(),card=mark.card,next=schedule(card,rating,now);
     undo={mark,card,day:day(now)};
-    mark.card={...card,level:next.level,due:next.due,last:now,attempts:(card.attempts||0)+1,
+    mark.card={...card,fsrs:next.fsrs,due:next.due,last:now,
+      reversed:card.kind==='reverse'&&rating!=='again'?!card.reversed:card.reversed,attempts:(card.attempts||0)+1,
       reviews:[...(Array.isArray(card.reviews)?card.reviews:[]).slice(-99),{at:now,rating}],
       lapses:(card.lapses||0)+(rating==='again'?1:0)};
     daily(undo.day).reviewed++;activeCard='';flipped=false;save();renderHub();
@@ -809,9 +825,10 @@
     const card=mark.card;
     const source=btn(title(mark.path),'arrow',()=>jump(mark.path,mark),'st-btn st-origin');
     source.title=mark.path;
+    const face=practice.face(card,flipped);
     const cardBox=el('section','st-flash',
       el('div','st-row',source,tool('编辑卡片','notes',()=>editMark(mark,true))),
-      el('div','st-front',card.front));
+      face.text);
     if(!flipped){
       const revealButton=btn('显示答案',null,()=>{
         flipped=true;renderHub(true);main.querySelector('[data-rating=good]')?.focus({preventScroll:true});
@@ -823,17 +840,19 @@
         const b=btn(label,null,()=>grade(mark,key),'st-rate');
         b.dataset.rating=key;b.append(el('small','',schedule(card,key,Date.now()).label));row.append(b);
       }
-      cardBox.append(el('div','st-answer',card.back),row);
+      cardBox.append(el('div','st-answer',face.answer),row);
     }
     return cardBox;
   }
   function showReview() {
-    const cards=state.marks.filter(m=>m.card).sort((a,b)=>a.card.due-b.card.due);
+    const selected=practice.filter(state.marks.filter(m=>m.card),()=>{activeCard='';flipped=false;renderHub()});
+    const cards=selected.cards.sort((a,b)=>a.card.due-b.card.due);
     const now=Date.now(),due=cards.filter(m=>m.card.due<=now);
     const active=cards.find(m=>m.id===activeCard)||due[0];
     const top=el('div','st-row st-review-top',el('h2','','待复习 '+due.length+' 张'),
-      el('span','st-detail','今日已复习 '+(state.days[today()]?.reviewed||0)+' 次'));
-    if(undo&&state.marks.includes(undo.mark))top.append(btn('撤销上次评分','back',undoGrade));
+      selected.select,el('span','st-detail','今日 '+(state.days[today()]?.reviewed||0)+' / '+practice.goal(vault)+' 次'),
+      btn('学习计划','calendar',()=>practice.open()));
+    if(undo&&cards.includes(undo.mark))top.append(btn('撤销上次评分','back',undoGrade));
     main.append(top);
     if(active)main.append(flashcard(active));
     else{

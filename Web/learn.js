@@ -29,7 +29,7 @@ window.learn=(()=>{
       const row=el('div'),bar=el('b');bar.style.height=(2+38*n/max)+'px';
       row.append(el('small',n),bar,el('small',i?date.getDate():'今'));chart.append(row);
     });
-    root.append(el('h3','未来七天到期'),chart,button('开始复习 · '+due+' 张到期',()=>study.open('review')));
+    root.append(el('h3','未来七天到期'),chart,button('开始复习 · '+due+' 张到期',()=>study.open('review')),button('学习计划',()=>practice.open()));
     const reviews=cards.flatMap(c=>Array.isArray(c.reviews)?c.reviews:[]).filter(r=>r?.at>=now-30*86400000);
     if(reviews.length){
       const missed=reviews.filter(r=>r.rating==='again').length;
@@ -99,7 +99,7 @@ window.learn=(()=>{
     function draw(){
       const q=find.value.toLowerCase().trim(),g=groups.value;
       const filtered=marks.filter(m=>(!g||(g==='/'?!groupOf(m):groupOf(m)===g||groupOf(m).startsWith(g+'/')))&&
-        [m.path,m.quote,m.comment,groupOf(m)].some(s=>s?.toLowerCase().includes(q)));
+        [m.path,m.quote,m.comment,groupOf(m),m.tags].some(s=>typeof s==='string'&&s.toLowerCase().includes(q)));
       list.replaceChildren();
       if(!filtered.length)list.append(el('p',marks.length?'没有匹配的摘录。':'选中正文添加划线，便可在这里整理、制卡和导出。'));
       function append(offset){
@@ -125,7 +125,7 @@ window.learn=(()=>{
       study.categorize(chosen,g);groups.value='';options();draw();out.textContent=g?'已归入 '+g:'已移到待整理';
     }));
     list.className='quote-list';main.append(row,list);
-    schedule(aside,marks,v);aside.append(el('h3','颜色含义'));
+    schedule(aside,marks,v);aside.append(button('摘录关联',()=>practice.connections()),el('h3','颜色含义'));
     for(const key of Object.keys(study.defaults)){
       const field=el('input'),box=el('label',null,'tone-row');
       field.value=study.colors[key];field.maxLength=14;field.setAttribute('aria-label',study.defaults[key]);box.dataset.color=key;
@@ -138,6 +138,7 @@ window.learn=(()=>{
     function exportAs(ext){
       const rows=selected();if(!rows.length){out.textContent='请先选择摘录。';return}
       const title=v.name+'-摘录集';let content;
+      if(ext==='pdf')return practice.pdf(rows,title,out);
       if(ext==='png'){
         try{content=poster(rows,v)}catch(e){out.textContent=e.message;return}
       }else if(ext==='tsv'){
@@ -148,7 +149,7 @@ window.learn=(()=>{
       }else content=rows.map(m=>'## '+m.path+'\n\n> '+m.quote.replace(/\n/g,'\n> ')+'\n\n'+(m.comment||'')+'\n\n'+groupOf(m)).join('\n\n---\n\n');
       publish(out,{ext,title,content});
     }
-    for(const [ext,name] of [['md','Markdown'],['png','长图'],['tsv','Anki TSV']])foot.append(button(name,()=>exportAs(ext)));
+    for(const [ext,name] of [['md','Markdown'],['png','长图'],['pdf','PDF'],['tsv','Anki TSV']])foot.append(button(name,()=>exportAs(ext)));
     options();draw();
   }
   return {open};

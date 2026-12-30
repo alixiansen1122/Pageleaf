@@ -247,3 +247,48 @@
   .st-tabs,.st-stat-tabs{gap:11px}
   .st-front,.st-answer{padding-inline:2%}
 }
+::highlight(study-underline){text-decoration:underline solid var(--active) 2px}
+::highlight(study-wave){text-decoration:underline wavy var(--active) 1px}
+::highlight(study-bookmark){text-decoration:underline double var(--active) 1px;background-color:color-mix(in srgb,var(--accent) 8%,transparent)}
+.st-review-top{flex-wrap:wrap;gap:8px;padding-block:8px}
+.st-review-top .st-btn{margin-left:0}
+.st-review-top .st-detail{margin-left:auto}
+.practice-deck{max-width:min(270px,45vw)}
+.practice-editor{display:flex;align-items:center;gap:12px}
+.practice-editor small{line-height:1.6;color:var(--quiet)}
+.practice-image{position:relative;width:fit-content;max-width:100%;margin:14px auto;overflow:hidden;touch-action:none}
+.practice-image img{display:block;max-width:100%;max-height:36vh;width:auto;pointer-events:none;user-select:none}
+.practice-image span{position:absolute;border:2px solid var(--accent);background:var(--ink);pointer-events:none}
+.practice-image.practice-reveal span{background:transparent}
+.st-editor-body .practice-image{cursor:crosshair}
+.st-editor-body .practice-image span{background:color-mix(in srgb,var(--accent) 36%,transparent)}
+#practicePlan aside label{display:grid;gap:9px;margin:0 0 22px;font-size:14px}
+#practicePlan aside p,#practicePlan main small{font-size:13px;line-height:1.9;color:var(--quiet)}
+#practicePlan aside input{font-variant-numeric:tabular-nums;border:1px solid var(--edge);background:var(--paper);color:var(--ink);padding:8px 12px;border-radius:6px;width:100%}
+#practicePlan main canvas{width:100%;max-width:780px;display:block}
+#practicePlan main progress{width:100%;height:8px;accent-color:var(--accent)}
+#practicePlan main h2{font-size:32px;margin:12px 0}
+#practicePlan main h3{margin-top:35px;font-size:16px}
+#practicePlan main .atlas-item{width:100%;text-align:left;overflow-wrap:anywhere}
+.excerpt-print{display:none}
+@media print{
+ html:has(.printing-excerpts),body.printing-excerpts{display:block!important;overflow:visible!important;height:auto!important;background:white!important}
+ body.printing-excerpts>*:not(.excerpt-print){display:none!important}
+ body.printing-excerpts .excerpt-print{display:block!important;color:#22322e;background:white;position:static;overflow:visible;padding:5mm 8mm;font:11pt/1.75 "Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+ .excerpt-print h1,.excerpt-print blockquote{font-family:"Source Han Serif SC",SimSun,serif}
+ .excerpt-print h1{font-size:24pt;letter-spacing:.05em;margin:.5em 0}
+ .excerpt-print h2{font-size:12pt;border-bottom:1px solid #abc2bb;padding-bottom:1.8mm;break-after:avoid;margin:9mm 0 2mm}
+ .excerpt-print section{break-inside:avoid;padding:3mm 0}
+ .excerpt-print section p{white-space:pre-wrap;color:#246350}
+ .excerpt-print blockquote{font-size:13pt;line-height:1.9;white-space:pre-wrap;border-left:2px solid #348066;padding-left:4mm;margin:1.5mm 0}
+ .excerpt-print small{font-size:9pt;color:#576c64}
+}
+.st-card-fields input.st-field{padding:7px 10px;min-height:34px}
+#quoteNetwork aside input{width:100%;min-width:0;padding:8px;border:1px solid var(--edge);background:var(--paper);color:var(--ink);margin-bottom:14px}
+#quoteNetwork aside button,#quoteNetwork .quote-branch button{border:none;text-align:left;display:block;width:100%;background:none;white-space:normal;overflow-wrap:anywhere;line-height:1.6;padding:10px}
+#quoteNetwork aside button:hover,#quoteNetwork .quote-branch button:hover{background:var(--inset);color:var(--active)}
+#quoteNetwork main blockquote{margin:14px 0;padding-left:18px;border-left:3px solid var(--accent);font:18px/1.9 var(--serif);overflow-wrap:anywhere}
+#quoteNetwork small{font-size:12px;color:var(--quiet);display:block;margin-bottom:8px}
+#quoteNetwork .quote-branch{border-left:1px solid var(--edge);margin-left:8px;padding-left:25px}
+#quoteNetwork .quote-branch button{position:relative;margin:10px 0}
+#quoteNetwork .quote-branch button:before{position:absolute;left:-25px;top:19px;width:24px;border-top:1px solid var(--edge);content:""}
