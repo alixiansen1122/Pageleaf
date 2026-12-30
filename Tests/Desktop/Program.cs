@@ -429,6 +429,20 @@ class DesktopTest
               return originalApi(name,params);
             }
             """);
+        await Js("learn.open()");
+        await Click("#learning header button:first-of-type");
+        await Js("typeTest('#markGroup','观测/夏季')");
+        await Click("#learning .group-row button");
+        await Until("reader.vault.study.marks[0].group==='观测/夏季' && reader.vault.study.marks[0].card.reviews[0].rating==='good'","review history and excerpt groups");
+        await Click("#focusToggle");
+        await Until("!$t('#studyClock').hidden","focus timer");
+        await Click("#learning .focus-row button:last-child");
+        await Click("#learning footer button:last-child");
+        await Until("published.ext==='tsv' && published.content.includes('观测::夏季')","Anki export");
+        await Click("#learning footer button:nth-of-type(2)");
+        await Until("published.ext==='png' && published.content.startsWith('iVBOR')","excerpt image");
+        await Shot("learning");
+        await Js("window.records()");
         await Click("#records footer .primary");
         await Until("JSON.parse(published.content).study.marks.length>0","archive backup");
         await Click("#records footer button");
@@ -519,6 +533,10 @@ class DesktopTest
         await Until("$t('#content a')?.dataset.path==='第二篇.md' && $t('#content').innerText.includes('外部工具修改')","live refresh and new link");
         await Click("#content a");
         await Until("$t('#content h1')?.textContent==='第二篇' && $t('#backlinks').innerText.includes('起始页')","live backlinks");
+        await Click("#bookMark");
+        await Until("reader.vault.bookmarks.includes('第二篇.md')","track a bookmark");
+        File.Move(Path.Combine(work,"第二篇.md"),Path.Combine(work,"改名后.md"));
+        await Until("reader.current?.path==='改名后.md' && reader.vault.bookmarks.includes('改名后.md') && reader.vault.study.activity['改名后.md']","live rename retains annotations and history");
         await Click("#goHome");
         await Until("!$t('#home').hidden","home after test");
         var master=w;

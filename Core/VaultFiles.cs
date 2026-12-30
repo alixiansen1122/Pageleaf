@@ -178,6 +178,27 @@ internal sealed class VaultFiles
         return image;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileInformation
+    {
+        public uint Attributes,CreationLow,CreationHigh,AccessLow,AccessHigh,WriteLow,WriteHigh;
+        public uint Volume,SizeHigh,SizeLow,Links,IndexHigh,IndexLow;
+    }
+
+    [DllImport("kernel32.dll",ExactSpelling=true)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle handle,out FileInformation info);
+
+    internal string? Identity(string path)
+    {
+        if(!OperatingSystem.IsWindows()||!IsDocument(path))return null;
+        try{
+            using var stream=Open(path,long.MaxValue);
+            if(!GetFileInformationByHandle(stream.SafeFileHandle,out var info)||info.Links!=1||
+               (info.IndexHigh==0&&info.IndexLow==0))return null;
+            return $"{info.Volume:X8}{info.IndexHigh:X8}{info.IndexLow:X8}{info.CreationHigh:X8}{info.CreationLow:X8}";
+        }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}
+    }
+
     internal string Fingerprint(string path,long limit)
     {
         if(!IsDocument(path)&&!IsImage(path))throw new InvalidDataException();

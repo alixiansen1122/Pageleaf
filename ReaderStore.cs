@@ -59,6 +59,7 @@ internal sealed partial class ReaderStore : IDisposable
 
     internal sealed class LocalNotes
     {
+        public Dictionary<string,FileKey> Tracked {get;set;}=new();
         public string[] Bookmarks {get;set;}=[];
         public string[] History {get;set;}=[];
         public Dictionary<string,double> Positions {get;set;} = new();
@@ -185,6 +186,7 @@ internal sealed partial class ReaderStore : IDisposable
         CloseBook();
         current=v;renderer=new PageRenderer(v);watcher=changes;debounce=timer;
         UpdateFiles(v);
+        MatchMovedFiles(v);
         if(defer){
             indexLifetime=CancellationTokenSource.CreateLinkedTokenSource(ending.Token);
             var ct=indexLifetime.Token;
@@ -224,7 +226,8 @@ internal sealed partial class ReaderStore : IDisposable
             if(closed || current!=vault)return;
             vault.Index(ending.Token);
             UpdateFiles(vault);
-            send("vaultUpdated",new {root=vault.Root,files=vault.Files(),indexing=false,autoCovers=Covers(vault)});
+            var moves=MatchMovedFiles(vault);
+            send("vaultUpdated",new {moves,root=vault.Root,files=vault.Files(),indexing=false,autoCovers=Covers(vault)});
         }
         catch(OperationCanceledException){}
         catch(Exception e){send("pageError",new {message="刷新文件夹失败，"+e.Message});}
@@ -263,6 +266,7 @@ internal sealed partial class ReaderStore : IDisposable
                 state.Shelf=JsonNode.Parse(shelf.GetRawText())!.AsObject();
             if(data.TryGetProperty("bookmarkPath",out var bookmark)){
                 var key=bookmark.GetString()??"";
+                TrackFile(key);
                 var others=state.Bookmarks.Where(p=>p!=key);
                 state.Bookmarks=(data.GetProperty("marked").GetBoolean()?others.Prepend(key):others).Take(50000).ToArray();
                 NotifyPeers(new{state.Bookmarks},true);
@@ -273,6 +277,7 @@ internal sealed partial class ReaderStore : IDisposable
                         state.Positions[item.Name]=Math.Max(0,num);
             if(data.TryGetProperty("lastPath",out _)){
                 state.LastPath=Param(data,"lastPath");
+                TrackFile(state.LastPath);
                 preferences.LastRoot=openPath!;
                 state.History=state.History.Where(p=>p!=state.LastPath).Prepend(state.LastPath).Take(300).ToArray();
                 NotifyPeers(new{state.History},true);
@@ -370,7 +375,7 @@ internal sealed partial class ReaderStore : IDisposable
             case "refresh":
                 current.Index(ending.Token);
                 UpdateFiles(current);
-                return new {files=current.Files()};
+                return new {moves=MatchMovedFiles(current),files=current.Files()};
             default:throw new InvalidOperationException("不支持此操作。");
         }
     }
@@ -383,7 +388,7 @@ internal sealed partial class ReaderStore : IDisposable
         indexLifetime?.Cancel();
         try{firstIndex?.GetAwaiter().GetResult();}catch(Exception){}
         firstIndex=null;indexLifetime?.Dispose();indexLifetime=null;coverMemo.Clear();
-        current?.Dispose();current=null;renderer=null;pages.Clear();
+        peerMoves.Clear();current?.Dispose();current=null;renderer=null;pages.Clear();
     }
 
     public void Dispose()

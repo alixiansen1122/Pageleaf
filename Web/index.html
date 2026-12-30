@@ -39,6 +39,8 @@
   <script defer src="collection.js"></script>
   <link rel="stylesheet" href="explore.css">
   <script defer src="explore.js"></script>
+  <link rel="stylesheet" href="learn.css">
+  <script defer src="learn.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -63,6 +65,7 @@
     <button id="newTab" data-icon="plus" class="cap-action" title="新建标签页 (Ctrl+T)" aria-label="新建标签页" hidden></button>
     <button id="tabList" data-icon="down" class="cap-action" title="标签页列表" aria-label="标签页列表" hidden></button>
     <div id="dragArea"><span id="sessionHint"></span></div>
+    <button id="studyClock" hidden title="专注计时"></button>
     <button id="paletteButton" class="cap-action" data-icon="command" title="命令面板 (Ctrl+P)" aria-label="命令面板" aria-keyshortcuts="Control+p"></button>
     <button id="newWindow" class="cap-action" data-icon="window" title="新建窗口 (Ctrl+N)" aria-label="新建窗口"></button>
     <button id="quickFile" class="cap-action" data-icon="find" title="快速预览单个文件 (Ctrl+Shift+O)" aria-label="快速预览文件"></button>
@@ -80,6 +83,7 @@
       <button id="deskBack" data-icon="back" title="返回 (Esc)"><span>返回</span></button>
       <nav id="deskNav" aria-label="工作区页面">
         <button data-page="atlas" data-icon="local">知识地图</button>
+        <button data-page="learning" data-icon="review">摘录集</button>
         <button data-page="notes" data-icon="pen">划线与批注</button>
         <button data-page="review" data-icon="review">复习</button>
         <button data-page="stats" data-icon="stats">阅读统计</button>

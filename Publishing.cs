@@ -28,7 +28,7 @@ public sealed partial class ReaderWindow
     private async Task<bool> Publish(JsonElement data)
     {
         var ext=ReaderStore.Param(data,"ext");
-        if(ext is not ("html" or "epub" or "pdf" or "csv" or "json" or "svg" or "png" or "graphml"))return false;
+        if(ext is not ("html" or "epub" or "pdf" or "md" or "csv" or "tsv" or "json" or "svg" or "png" or "graphml"))return false;
         var title=ReaderStore.Param(data,"title");
         var path=ChooseExport(title,ext);
         if(path==null)return false;

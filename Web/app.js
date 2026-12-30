@@ -164,7 +164,8 @@
   }
   function invoke(cmd){
     hideTools();
-    if(cmd==='explore')window.explore.open();
+    if(cmd==='learning')window.learn.open();
+    else if(cmd==='explore')window.explore.open();
     else if(cmd==='collection')window.collection.show();
     else if(cmd==='palette')controls.palette();
     else if(cmd==='toolbar')controls.customize();
@@ -730,6 +731,22 @@
   window.addEventListener('navBack',()=>move('back'));window.addEventListener('navForward',()=>move('forward'));
   function applyScan(update){
     if(!vault||!Array.isArray(update.files)||update.root&&update.root!==vault.root)return;
+    const moves=update.moves||{};
+    if(Object.keys(moves).length){
+      const dest=p=>Object.hasOwn(moves,p)?moves[p]:p;
+      if(current)current.path=dest(current.path);
+      vault.history=vault.history.map(dest);vault.bookmarks=vault.bookmarks.map(dest);
+      vault.lastPath=dest(vault.lastPath);
+      for(const [a,b] of Object.entries(moves)){
+        const move=(obj,prefix='')=>{
+          if(obj&&Object.hasOwn(obj,prefix+a)){obj[prefix+b]=obj[prefix+a];delete obj[prefix+a]}
+        };
+        move(vault.positions);move(vault.positions,':format:');move(vault.covers);move(vault.shelf.catalog);
+      }
+      for(const [key,plan] of Object.entries(vault.shelf))if(key.startsWith('book:')&&plan?.paths)plan.paths=plan.paths.map(dest);
+      window.study.rename(moves);desktop.rename(dest);
+      window.dispatchEvent(new CustomEvent('movedFiles',{detail:dest}));
+    }
     vault.indexing=!!update.indexing;
     if(update.autoCovers)vault.autoCovers=update.autoCovers;
     const entries=update.files,prior=current&&files.get(current.path);

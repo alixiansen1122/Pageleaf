@@ -366,5 +366,13 @@ window.createDesktop=(ui,host)=>{
     render();quiet();
     if(!host.loading())persist();
   });
-  return {reset,sync,persist,capture,open,newWindow,render,hideMenu};
+  function rename(dest){
+    for(const t of [...tabs,...closed]){
+      t.path=dest(t.path);
+      for(const pos of [...t.back,...t.forward])if(pos?.path)pos.path=dest(pos.path);
+      for(const item of t.stack?.items||[])item.note.path=dest(item.note.path);
+    }
+    render();
+  }
+  return {reset,sync,persist,capture,open,newWindow,render,hideMenu,rename};
 };

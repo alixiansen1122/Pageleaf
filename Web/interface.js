@@ -58,6 +58,7 @@ window.createInterface=(ui,host)=>{
   register('collection','藏书馆','library',page('collection'),'',inBook,'作者 年份 书架 书单 重复文件');
   register('atlas','知识地图与时间轴','local',page('atlas'),'',inBook,'孤立笔记 失效内链 标签');
   register('explore','知识漫游与对照','network',page('explore'),'',reading,'相关笔记 未读 差异 对比 路线');
+  register('learning','摘录集与复习计划','review',()=>window.learn.open(),'',inBook,'专注计时 分类 Anki 学习');
   register('notes','划线与批注','pen',page('notes'),'',inBook,'摘录 高亮 标注 导出');
   register('records','阅读档案与备份','history',page('records'),'',inBook,'目标 海报 恢复 统计 CSV');
   register('review','卡片复习','review',page('review'),'',inBook);
@@ -152,7 +153,7 @@ window.createInterface=(ui,host)=>{
     else if(ctrl&&e.shiftKey&&key==='h'){e.preventDefault();work.close();host.goHome()}
   },true);
   const initial=['stackToggle','bookMark','openFind','appearance','focus'];
-  const tools=[...initial,'search','notes','atlas','records','review','stats','bind','global','local','auto','palette','settings','print','collection','explore'];
+  const tools=[...initial,'search','notes','atlas','records','review','stats','bind','global','local','auto','palette','settings','print','collection','explore','learning'];
 
   const validate=value=>Array.isArray(value)?[...new Set(value.filter(k=>tools.includes(k)))]:initial.slice();
   const items=new Map();

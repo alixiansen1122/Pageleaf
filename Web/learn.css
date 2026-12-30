@@ -1,0 +1,24 @@
+#studyClock{color:var(--accent);padding:0 9px;white-space:nowrap;font-variant-numeric:tabular-nums;-webkit-app-region:no-drag}
+.learn-summary,.group-row,.tone-row,.focus-row{display:flex;align-items:center;gap:8px}
+.learn-summary{justify-content:space-between;margin:10px 0}
+#learning :is(.group-row,.tone-row,.focus-row) input{min-width:0;flex:1;background:none;color:var(--body);border:1px solid var(--line);border-radius:5px;padding:7px}
+#learning .focus-row{font-size:12px;gap:4px;flex-wrap:wrap}
+#learning .focus-row input{width:54px;flex:none}
+#learning .focus-row button{padding:6px}
+#learning aside h3{font-size:14px;margin:20px 0 10px}
+#learning aside h3:first-child{margin-top:0}
+#learning aside p,.quote-list small{font-size:12px;color:var(--quiet);line-height:1.8}
+.due-week{display:flex;align-items:end;gap:3px;margin:20px 0}
+.due-week div{display:grid;gap:6px;flex:1;text-align:center}
+.due-week b{background:var(--accent);opacity:.68;border-radius:3px}
+.tone-row{margin:5px 0}
+.tone-row i{width:10px;height:10px;border-radius:50%;background:var(--tone)}
+#learning [data-color=amber]{--tone:#d9a241}
+#learning [data-color=jade]{--tone:#4caa8c}
+#learning [data-color=blue]{--tone:#6594cf}
+#learning [data-color=rose]{--tone:#d98098}
+.quote-list label{display:flex;gap:13px;align-items:start;padding:22px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;cursor:pointer}
+.quote-list label:has(:checked){background:var(--rail)}
+.quote-list blockquote{border-left:3px solid var(--tone);margin:10px 0 0;padding-left:15px;font:17px/1.9 "Source Han Serif SC","SimSun",serif;white-space:pre-wrap}
+.quote-list p{font-size:14px;color:var(--accent);margin:10px 0 0 18px}
+#learning input[type=checkbox]{margin-top:4px}

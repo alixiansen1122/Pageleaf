@@ -2,7 +2,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const article = $('content'), scroll = $('scroller');
-  const colors = {amber:'琥珀黄', jade:'薄荷绿', blue:'晴空蓝', rose:'蔷薇粉'};
+  const defaults = {amber:'琥珀黄', jade:'薄荷绿', blue:'晴空蓝', rose:'蔷薇粉'};
+  const colors={...defaults};
   const labels = {notes:'划线与批注', stats:'阅读统计', review:'复习'};
   const paths = {
     notes:'M4 16l-1 5 5-1L20 8q2-2 0-4t-4 0L4 16Zm10-10 4 4M13 20h8',
@@ -606,7 +607,9 @@
       else paged(list,matches,noteEntry);
     }
     find.oninput=()=>{query=find.value;refresh();};
-    main.append(line,caption,list);refresh();
+    const learn=btn('摘录集与复习计划','book',()=>window.learn.open());
+    learn.id='learnOpen';const summary=el('div','learn-summary',caption,learn);
+    main.append(line,summary,list);refresh();
   }
   function asMarkdown(items) {
     const literal=value=>String(value).replace(/[\\`*_~[\]<>|!#]/g,'\\$&');
@@ -791,6 +794,7 @@
     const now=Date.now(),card=mark.card,next=schedule(card,rating,now);
     undo={mark,card,day:day(now)};
     mark.card={...card,level:next.level,due:next.due,last:now,attempts:(card.attempts||0)+1,
+      reviews:[...(Array.isArray(card.reviews)?card.reviews:[]).slice(-99),{at:now,rating}],
       lapses:(card.lapses||0)+(rating==='again'?1:0)};
     daily(undo.day).reviewed++;activeCard='';flipped=false;save();renderHub();
     $('studyReveal')?.focus({preventScroll:true});
@@ -881,7 +885,7 @@
     const next=window.reader?.vault;
     if(!next)return;
     if(next!==vault){
-      reset();vault=next;state=initialize(vault.study);vault.study=state;baseline=structuredClone(state);
+      reset();vault=next;Object.assign(colors,defaults,vault.shelf?.tones);state=initialize(vault.study);vault.study=state;baseline=structuredClone(state);
     }
     files=new Map((vault.files||[]).map(n=>[n.path,n]));
   }
@@ -934,6 +938,22 @@
     state.trail.sort((a,b)=>b.start-a.start);state.trail=state.trail.slice(0,1200);
     save();paint();
   }
-  window.study={open,flush,mergeArchive};
+  function categorize(ids,group){
+    for(const m of state.marks)if(ids.has(m.id)){m.group=group;m.updated=Date.now()}
+    save();
+  }
+  function rename(map){
+    const dest=p=>Object.hasOwn(map,p)?map[p]:p;
+    for(const s of [state,baseline]){
+      if(!s)continue;
+      for(const item of [...s.marks,...s.trail])item.path=dest(item.path);
+      if(s.recommendation?.paths)s.recommendation.paths=s.recommendation.paths.map(dest);
+      for(const [a,b] of Object.entries(map))if(Object.hasOwn(s.activity,a)){
+        s.activity[b]=s.activity[a];delete s.activity[a];
+      }
+    }
+    activePath=dest(activePath);
+  }
+  window.study={open,flush,mergeArchive,categorize,rename,colors,defaults,jump};
   if(window.reader?.vault)bind();
 })();
