@@ -125,4 +125,13 @@
 .chapter-pct,.chapter-no{font:12px var(--mono)}
 @media(max-width:880px){#librarySide{width:184px;padding:0 10px}.brand{font-size:18px}.brand span{font-size:13px}.shelf-toolbar{gap:9px}.sample-book{gap:28px}.sample-copy p{line-height:1.9}.filter{max-width:170px}#shelfTop{height:73px}#shelfHeading{font-size:21px}}
 @media(max-height:590px){.brand{height:63px}#openVault{margin-bottom:11px}#shelfTop{height:60px}#shelfSections{margin-bottom:12px}#recentSection{padding-top:10px}#welcome{padding-top:8px}}
+#books[data-view=wood]{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));grid-auto-rows:262px;gap:0 3px;align-items:end;padding:0 12px 28px;background:repeating-linear-gradient(180deg,transparent 0 236px,#32271623 260px,#aa8765 261px,#594433 270px,#4732212b 276px,transparent 290px);background-size:100% 262px}
+#books[data-view=wood] .book-item{margin:0}
+#books[data-view=wood] :is(.jacket-caption,.book-more,.jacket>:not(.spine-title)){display:none}
+#books[data-view=wood] .jacket{width:100%;min-width:0;align-items:center;display:flex;justify-content:center;border-radius:3px 3px 1px 1px;box-shadow:inset 4px 0 8px #0002,inset -3px 0 5px #0004}
+#books[data-view=wood] .spine-title{writing-mode:vertical-rl;letter-spacing:.15em;color:var(--type);font:16px var(--serif);max-height:80%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:6px 0;border-block:1px solid currentColor;z-index:1}
+#books[data-view=wood] .read-cover:hover .jacket{transform:translateY(-9px)}
+#rulesDialog input,#rulesDialog select{max-width:100%;border:1px solid var(--line);color:var(--body);background:var(--paper);padding:8px;border-radius:4px}
+#rulesDialog .rule-fields{display:grid;grid-template-columns:minmax(110px,1fr) minmax(150px,2fr);gap:8px;margin-bottom:18px}
+#rulesDialog aside button{width:100%;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere}
 

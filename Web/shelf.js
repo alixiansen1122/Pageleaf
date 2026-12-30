@@ -124,7 +124,7 @@
       $('bookFilter').value='';
       const saved=state();
       order=['read','name','modified','progress','frequency','created','manual'].includes(saved.order)?saved.order:'read';
-      view=['list','grid','masonry'].includes(saved.view)?saved.view:'grid';
+      view=['list','grid','masonry','wood'].includes(saved.view)?saved.view:'grid';
       $('bookOrder').value=order;
       if(v)v.covers={...(v.covers||{})};
       rebuild();libraries();refresh();
@@ -261,7 +261,13 @@
       label.append(make('span','kind',item.kind),make('span','edition',item.stateLabel));
       const track=make('span','book-progress');track.style.setProperty('--percent',item.percent+'%');
       info.append(title,label,track);
-      button.append(cover(item),info);
+      const jacket=cover(item);
+      if(view==='wood'){
+        const name=make('span','spine-title',item.title);
+        jacket.append(name);jacket.style.height=184+(item.title.length*17)%54+'px';
+        attr(button,'aria-label',item.title);
+      }
+      button.append(jacket,info);
       button.onclick=()=>item.folder?detail(item):chapterOpen(item,item.active);
       button.addEventListener('contextmenu',e=>{e.preventDefault();detail(item)});
       const details=make('button','icon sm book-more');details.append(icon('more'));

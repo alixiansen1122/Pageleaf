@@ -115,6 +115,10 @@ class DesktopTest
         await Until("$t('#collection aside').innerText.includes('天文')","custom group");
         await Task.Delay(250);
         await Shot("collection");
+        await Click("#collection footer button:nth-of-type(2)");
+        await Js("typeTest('#autoName','观星/入门');typeTest('#autoValue','夏季')");
+        await Click("#rulesDialog .primary");
+        await Until("$t('#collection main').textContent.includes('夏季大三角')","automatic bookshelf rules");
         await Click("#collection footer button:last-child");
         await Until("$t('#collection main').innerText.includes('重复文件')","duplicate scan");
         await Click("#deskBack");await Click("#continueReading");
@@ -225,9 +229,10 @@ class DesktopTest
         await Click("#goHome");
         await Until("!$t('#home').hidden && $t('#books .book-item')","shelf");
         await Shot("shelf");
-        foreach(var view in new[]{"list","masonry","grid"}){
+        foreach(var view in new[]{"list","wood","masonry","grid"}){
             await Click($"#viewChoices [data-view='{view}']");
             await Until($"$t('#books').dataset.view==='{view}' && $t('#books .jacket')",view+" covers");
+            if(view=="wood")await Shot("wood");
         }
         await Click("#books .book-more");
         await Until("$t('#bookDialog').open && $t('#bookPreview .jacket')","book details");

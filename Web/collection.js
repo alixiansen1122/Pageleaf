@@ -55,6 +55,45 @@ window.collection=(()=>{
     const mode=pick(['笔记库','书架分组','阅读清单','阅读状态','收藏分组','作者','年份','系列','标签','最近新增','最近更新'],'归类方式');
     const q=el('input');q.type='search';q.placeholder='书名、路径或作者';
     actions(mode,q);out.textContent='正在整理已打开的库…';
+    function rules(){
+      const {dlg:box,main:form,aside:menu,foot:buttons,out:hint}=panel('rulesDialog','自动书单');
+      const name=el('input'),field=pick(['书名','文件夹','作者','年份','系列','标签','状态','进度低于百分比','最近更新天数'],'规则字段');
+      const input=el('input'),fields=el('div',null,'rule-fields'),sample=el('div');
+      name.placeholder='书单名，可用 / 分层';name.maxLength=48;name.id='autoName';input.placeholder='匹配值';input.maxLength=80;input.id='autoValue';
+      fields.append(el('span','名称'),name,field,input);form.append(fields,sample);
+      const rules=v.shelf.rules??=[];let selected=-1;
+      function preview(){
+        const items=all.filter(matches({field:field.selectedIndex,value:input.value.trim()}));
+        sample.replaceChildren(el('p','匹配 '+items.length+' 篇'));
+        for(const f of items.slice(0,12))sample.append(el('p',f.title));
+      }
+      function list(){
+        menu.replaceChildren(button('＋ 新书单',()=>{selected=-1;name.value=input.value='';preview()}));
+        rules.forEach((r,i)=>menu.append(button(r.name,()=>{selected=i;name.value=r.name;field.selectedIndex=r.field;input.value=r.value;preview()})));
+      }
+      function persist(){
+        reader.save({shelf:v.shelf});mode.value='自动书单';q.value='';draw();box.close();
+      }
+      buttons.append(button('移除规则',()=>{if(selected>=0){rules.splice(selected,1);persist()}}),button('保存规则',()=>{
+        if(!name.value.trim()||!input.value.trim()){hint.textContent='请填写名称和条件。';return}
+        rules[selected<0?rules.length:selected]={name:name.value.trim(),field:field.selectedIndex,value:input.value.trim()};persist();
+      },'primary'));list();input.oninput=field.onchange=preview;box.showModal();
+    }
+    function matches(rule){
+      return f=>{
+        if(rule.field===7)return f.lib.root===v.root&&100*(v.positions[f.path]||0)<+rule.value;
+        if(rule.field===8)return f.modified>=Date.now()-(+rule.value*86400000);
+        return String([f.title,f.path,f.author,f.year,f.series,f.tags.join(' '),f.meta.status][rule.field]||'').toLowerCase().includes(rule.value.toLowerCase());
+      };
+    }
+    mode.add(new Option('自动书单','自动书单'));
+    let current=[];
+    foot.append(button('随机阅读',()=>{
+      if(!current.length)return;
+      const item=current[Math.floor(Math.random()*current.length)];
+      if(item.lib.root!==v.root)api('switchWindow',{root:item.lib.root,path:item.path}).catch(e=>out.textContent=e.message);
+      else{workPages.close();reader.go(item.path)}
+    }),button('自动书单',rules));
     const home=button('首页设置',()=>{
       const p=panel('homeModules','书架首页');p.aside.remove();
       for(const [k,name] of [['hideContinue','继续阅读'],['hideWork','知识与摘录入口'],['hideDemo','示例库入口']]){
@@ -91,11 +130,20 @@ window.collection=(()=>{
     function draw(){
       const groups=new Map(),key=q.value.trim().toLowerCase(),type=mode.selectedIndex;
       let rows=all.filter(x=>!key||[x.title,x.path,x.author,x.series].join(' ').toLowerCase().includes(key));
+      current=rows;
+      if(type===11){
+        for(const rule of v.shelf.rules||[])groups.set(rule.name,rows.filter(matches(rule)));
+        rows=[];
+      }
       if(type>=9)rows=rows.sort((a,b)=>type===9?b.created-a.created:b.modified-a.modified).slice(0,200);
       else rows.sort((a,b)=>(a.meta.rank??99999)-(b.meta.rank??99999)||a.title.localeCompare(b.title,'zh-CN',{numeric:true}));
       for(const f of rows){
         if(type===4&&!f.saved)continue;
         const m=f.meta,labels=[[f.lib.name],[m.group],(m.list||'').split(/[,，]/),[m.status||'自动'],[m.group],[f.author],[f.year],[f.series],f.tags.length?f.tags:['未标注'],['最新 200 篇'],['最新 200 篇']][type];
+        if([1,2,4].includes(type))for(const label of [...labels]){
+          const parts=String(label||'').split('/');
+          for(let n=1;n<parts.length;n++)labels.push(parts.slice(0,n).join('/'));
+        }
         for(const label of new Set(labels)){
           const k=String(label||'未分类').trim();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f);
         }
@@ -103,7 +151,7 @@ window.collection=(()=>{
       main.replaceChildren();aside.replaceChildren();
       function display(b,k,items){
         for(const x of aside.children)x.classList.toggle('selected',b===x);
-        main.replaceChildren(el('h2',k));main.scrollTop=0;let pos=0;
+        current=items;main.replaceChildren(el('h2',k));main.scrollTop=0;let pos=0;
         const more=button('加载更多',append);
         function append(){
           more.remove();
@@ -132,7 +180,7 @@ window.collection=(()=>{
         if(offset<entries.length){const next=button('更多分组',()=>{next.remove();batch()});aside.append(next)}
       }
       batch();
-      if(!groups.size)out.textContent='没有匹配的内容';
+      if(!groups.size)out.textContent=type===11?'点击下方「自动书单」创建规则。':'没有匹配的内容';
     }
     mode.onchange=q.oninput=draw;draw();
   }
