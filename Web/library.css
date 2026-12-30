@@ -22,6 +22,10 @@
 .leaf-volume section.chapter>small{display:block;color:var(--accent);font-size:13px;letter-spacing:.12em;margin-bottom:14px}
 .leaf-volume .prose{font:var(--size)/var(--lh) var(--font)}
 .leaf-panel output,.leaf-panel footer span{flex:1}
+#atlas aside button,.leaf-panel .atlas-item{width:100%;flex-direction:column;align-items:start;overflow:hidden;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;margin-bottom:4px}
+#atlas main h2{margin-bottom:20px}
+.leaf-panel .atlas-item{background:transparent;padding:14px 8px;border-bottom:1px solid var(--line);font-size:16px}
+.atlas-item small{color:var(--quiet);font-size:13px}
 @media print{
  body.print-book,html:has(.print-book){display:block!important;overflow:visible;height:auto;background:#fff}
  body.print-book>*:not(#volume){display:none!important}

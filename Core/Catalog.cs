@@ -26,14 +26,16 @@ internal sealed class Catalog
         {
             token.ThrowIfCancellationRequested();
             var linked = new HashSet<string>(IgnoreCase);
+            var missing = new List<string>();
             foreach (var target in note.Targets)
             {
                 var options = Candidates(note.Entry.Path, target);
+                if(options.Count==0)missing.Add(target);
                 if (options.Count == 1 && VaultFiles.IsDocument(options[0]) &&
                     !IgnoreCase.Equals(options[0], note.Entry.Path) && linked.Add(options[0]))
                     Add(_incoming, options[0], note.Entry);
             }
-            nodes.Add(new GraphNode(note.Entry.Path, linked.ToArray(), note.Tags));
+            nodes.Add(new GraphNode(note.Entry.Path, linked.ToArray(), note.Tags,missing.ToArray()));
         }
         Links = nodes;
         foreach (var incoming in _incoming.Values)

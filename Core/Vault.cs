@@ -10,7 +10,7 @@ public record Entry(string Path, string Title, long Modified)
     public long Created { get; internal set; }
 }
 public record Hit(string Path, string Title, string Snippet);
-public record GraphNode(string Path, string[] Targets, string[] Tags);
+public record GraphNode(string Path, string[] Targets, string[] Tags, string[]? Missing=null);
 
 public sealed partial class Vault : IDisposable
 {

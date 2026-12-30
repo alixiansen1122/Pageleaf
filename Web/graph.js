@@ -12,6 +12,8 @@
     '<aside><div id="pgLookup"><input id="pgQuery" type="search" autocomplete="off" placeholder="定位笔记…" aria-label="定位笔记"><div hidden id="pgResults"></div></div>',
     '<div class="pg-row"><select id="pgColor" aria-label="颜色"><option value="folder">按文件夹</option><option value="tag">按标签</option><option value="cluster">按聚类</option></select>',
     '<label><input id="pgHide" type="checkbox">隐藏孤点</label></div>',
+    '<div class="pg-row"><button id="pgRemember">记住视角</button><button id="pgRestore">还原视角</button></div>',
+    '<div class="pg-row"><select aria-label="图谱导出" id="pgExport"><option value="png">PNG</option><option value="svg">SVG</option><option value="graphml">GraphML</option></select><button id="pgWrite">导出图谱</button></div><small id="pgSaved"></small>',
     '<article><small id="pgFolder"></small><h3 id="plGraphTitle"></h3><p id="pgText"></p><small id="pgLinks"></small><button id="pgOpen">打开阅读</button></article>',
     '<div class="pg-row"><strong>最短路径</strong><button id="pgSet">设为起点</button></div>',
     '<small id="pgInfo">选定起点后，单击另一篇笔记或搜索终点。</small><ol id="pgRoute"></ol></aside>'
@@ -275,6 +277,39 @@
   $('pgColor').onchange=()=>{groups();paint()};
   $('pgHide').onchange=$('pgDepth').onchange=build;
   $('pgFit').onclick=reset;$('pgIn').onclick=()=>zoom(1.3);$('pgOut').onclick=()=>zoom(1/1.3);
+  $('pgRemember').onclick=()=>{
+    if(!dest)return;
+    const shelf=reader.vault.shelf;
+    shelf.graphView={focus:focus.path,path:dest.path,mode,three,scale,dx,dy,yaw,pitch,color:$('pgColor').value,depth:$('pgDepth').value,hide:$('pgHide').checked};
+    reader.save({shelf});$('pgSaved').textContent='已保存当前视角';
+  };
+  $('pgRestore').onclick=async()=>{
+    const s=reader.vault.shelf.graphView;
+    if(!s||!nodes.has(s.path)){$('pgSaved').textContent='没有可恢复的视角';return}
+    start=null;mode=s.mode;three=s.three;focus=nodes.get(s.focus)||nodes.get(s.path);
+    $('pgColor').value=s.color;$('pgDepth').value=s.depth;$('pgHide').checked=s.hide;
+    await select(nodes.get(s.path));build();
+    ({scale,dx,dy,yaw,pitch}=s);paint();
+  };
+  $('pgWrite').onclick=()=>{
+    const ext=$('pgExport').value,w=canvas.clientWidth,h=canvas.clientHeight;
+    const esc=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    let content='';
+    if(ext==='png')content=canvas.toDataURL().split(',')[1];
+    if(ext==='svg'){
+      content='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'">';
+      for(const [a,b] of edges)content+='<line x1="'+a.sx+'" y1="'+a.sy+'" x2="'+b.sx+'" y2="'+b.sy+'" stroke="#9badab"/>';
+      for(const n of visible)content+='<circle cx="'+n.sx+'" cy="'+n.sy+'" r="'+n.r+'" fill="'+n.color+'"/><text font-size="12" text-anchor="middle" x="'+n.sx+'" y="'+(n.sy+n.r+15)+'">'+esc(n.title)+'</text>';
+      content+='</svg>';
+    }
+    if(ext==='graphml'){
+      content='<?xml version="1.0" encoding="UTF-8"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"><key id="path" for="node" attr.name="path" attr.type="string"/><graph edgedefault="undirected">';
+      for(const n of nodes.values())content+='<node id="n'+n.id+'"><data key="path">'+esc(n.path)+'</data></node>';
+      for(const n of nodes.values())for(const next of n.links)if(n.id<next.id)content+='<edge source="n'+n.id+'" target="n'+next.id+'"/>';
+      content+='</graph></graphml>';
+    }
+    library.publish($('pgSaved'),{ext,content,title:'关系图谱'});
+  };
   $('pgExit').onclick=()=>dialog.close();
   new ResizeObserver(paint).observe(canvas);
   dialog.onclose=()=>{

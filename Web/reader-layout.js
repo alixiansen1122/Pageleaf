@@ -179,9 +179,36 @@
   window.createStack=ui=>{
     const stack=[],pane=$('stackPane'),body=$('stackArticle'),tabs=$('trailTabs');
     let enabled=false;
-    const stash=()=>{if(stack.length&&!pane.hidden)stack[stack.length-1].y=body.scrollTop};
+    const lane=document.createElement('div');lane.id='historyLane';pane.before(lane);lane.hidden=true;
+    const stash=()=>{
+      if(stack.length&&!pane.hidden)stack[stack.length-1].y=body.scrollTop;
+      for(const col of lane.children)if(stack[+col.dataset.at])stack[+col.dataset.at].y=col.lastChild.scrollTop;
+    };
+    function drawLane(){
+      lane.replaceChildren();lane.hidden=stack.length<2;
+      $('workspace').classList.toggle('wide-trail',!lane.hidden);
+      if(lane.hidden)return;
+      stack.slice(0,-1).forEach((item,index)=>{
+        const col=document.createElement('section'),label=document.createElement('button'),text=document.createElement('div');
+        col.dataset.at=index;col.className='prior-column';label.textContent=item.note.title;label.onclick=()=>activate(index);
+        text.className='prose';text.innerHTML=item.note.html;
+        text.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+        col.append(label,text);lane.append(col);
+        const load=()=>{
+          if(text.dataset.loaded)return;text.dataset.loaded='1';window.enhance(text);
+          text.scrollTop=item.y??Math.max(0,text.scrollHeight-text.clientHeight)*item.ratio;
+        };
+        col.onmouseenter=load;col.onfocusin=load;
+        if(index>=stack.length-4)load();
+        text.onclick=e=>{
+          const a=e.target.closest('a,.ambiguous,.unresolved');if(!a)return;
+          e.preventDefault();stash();stack.splice(index+1);ui.openLink(a,true);
+        };
+      });
+      requestAnimationFrame(()=>{lane.scrollLeft=lane.scrollWidth});
+    }
     function paint(){
-      pane.hidden=!stack.length;tabs.hidden=!stack.length;
+      drawLane();pane.hidden=!stack.length;tabs.hidden=!stack.length;
       $('reader').classList.toggle('stacked',!!stack.length);
       $('stackToggle').setAttribute('aria-pressed',enabled);
       tabs.replaceChildren();body.replaceChildren();
@@ -217,7 +244,7 @@
       if(!options.stack&&options.link&&ui.current?.path!==next.path&&ui.current&&stackable(ui.current.path)){
         stash();
         stack.push({note:ui.current,ratio});
-        if(stack.length>12)stack.shift();
+        // All previous columns remain reachable until the trail is closed.
       }
       if(stack.length&&stack[stack.length-1].note.path===next.path)stack.pop();
     }

@@ -123,3 +123,11 @@ button:focus-visible,input:focus-visible:not([type=text]),select:focus-visible{o
 @media(max-width:890px){#breadcrumb span,#breadcrumb svg{display:none}#breadcrumb{margin:0 6px}.topbar .icon{width:31px}.divider{margin:0 3px}.topbar{padding:0 8px;gap:1px}}
 @media(max-height:630px){#stylePanel{padding:11px 16px 14px}#stylePanel .row+.row{margin-top:8px}.choices.themes{margin:10px 0 13px}#stylePanel hr{margin:10px 0}}
 
+#historyLane{flex:0 0 clamp(155px,24%,420px);display:flex;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:contain;border-right:1px solid var(--line);background:var(--rail)}
+#historyLane .prior-column{display:flex;flex:0 0 100%;min-width:0;flex-direction:column;scroll-snap-align:start}
+.prior-column>button{margin:0 15px;height:49px;flex:none;border-bottom:1px solid var(--line);justify-content:flex-start;color:var(--accent);font-weight:600;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left}
+.prior-column>.prose{min-height:0;overflow:auto;font-size:15px;line-height:1.9;padding:24px 18px;user-select:text}
+.prior-column h1{font-size:1.35em}
+.wide-trail #stackPane{width:clamp(200px,29%,470px)}
+.wide-trail #left,.wide-trail #right{display:none}
+.wide-trail #content{padding-inline:min(24px,2.8vw)}
