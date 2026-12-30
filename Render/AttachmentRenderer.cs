@@ -38,7 +38,7 @@ internal static class AttachmentRenderer
         if (VaultFiles.IsMedia(path))
         {
             var url = AssetUrl(path);
-            if (ext == ".pdf") return Box("pdf", new { url, anchor });
+            if (ext == ".pdf") return Box("pdf", new { url, anchor, path });
             string kind = ext is ".mp4" or ".webm" ? "video" : "audio";
             return $"<section class=\"pl-format\" data-format=\"media\"><{kind} controls controlslist=\"nodownload noremoteplayback\" preload=\"metadata\" src=\"{E(url)}\"></{kind}></section>";
         }

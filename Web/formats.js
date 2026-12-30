@@ -89,6 +89,7 @@
   };
   async function pdf(box, data) {
     const pagePosition=position(box);
+    let scrollPages=null;
     const loading=$('div','pl-state','正在打开 PDF…');
     box.append(loading);
     const pdfjs=await import('./lib/pdf.min.mjs');
@@ -115,8 +116,8 @@
     };
     const doc=await job.promise;
     if(!box.isConnected)return;
-    let mode='single',crop=false,scrollPages=null;
-    const pinsKey='pdf:'+window.reader.current?.path;
+    let mode='single',crop=0;
+    const pinsKey='pdf:'+(data.path||window.reader.current?.path);
     const pins=new Set(window.reader.vault?.shelf?.[pinsKey]||[]);
     let current=0,zoom=1,active='',previousFind='',previousPage=0;
     const bar=$('div','pl-toolbar'), view=$('div','pl-pdf-view'), pageInput=field('number','页码');
@@ -131,7 +132,7 @@
       button('−',()=>setZoom(-.25),'缩小'),fit,button('+',()=>setZoom(.25),'放大'),
       search,button('查找',find,'查找下一匹配页'),msg);
     const layout=select(['单页','双页','连续'],i=>{mode=['single','double','scroll'][i];show(current)},'PDF 排版');
-    const trim=button('裁白边',()=>{crop=!crop;trim.textContent=crop?'恢复边距':'裁白边';show(current)});
+    const trim=button('裁白边',()=>{crop=(crop+1)%3;trim.textContent=['裁白边','紧凑裁切','恢复边距'][crop];show(current)});
     const nav=$('select','pl-select');nav.setAttribute('aria-label','文档目录与书签');
     const pin=button('加书签',()=>{
       if(pins.has(current))pins.delete(current);else pins.add(current);
@@ -155,6 +156,7 @@
       outline();
     }
     bar.append(layout,trim,pin,nav);outline();
+    const tools=window.papers.attach({box,bar,view,doc,show,data,now:()=>current});
     box.replaceChildren(bar,view);loadToc().catch(()=>{});
     const cache=new Map();
     async function textFor(n,page){
@@ -241,12 +243,14 @@
             l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);
           }
           if(r>l&&b>t){
-            edges[0]=Math.max(0,l/ratio-16);edges[1]=Math.max(0,t/ratio-16);
-            edges[2]=Math.min(vp.width,r/ratio+16);edges[3]=Math.min(vp.height,b/ratio+16);
+            const gap=crop===1?16:2;
+            edges[0]=Math.max(0,l/ratio-gap);edges[1]=Math.max(0,t/ratio-gap);
+            edges[2]=Math.min(vp.width,r/ratio+gap);edges[3]=Math.min(vp.height,b/ratio+gap);
           }
         }
         wrap.style.width=edges[2]-edges[0]+'px';wrap.style.height=edges[3]-edges[1]+'px';
         art.style.transform='translate('+(-edges[0])+'px,'+(-edges[1])+'px)';
+        await tools.sheet(num,p,art,vp,cv);
         return wrap;
       }
       const first=await sheet(current,page,canvas,viewport,dpr);
@@ -259,7 +263,7 @@
         await p.render({canvas:cv,canvasContext:cv.getContext('2d'),viewport:vp,transform:[ratio,0,0,ratio,0,0]}).promise;
         return sheet(num,p,cv,vp,ratio);
       }
-      const update=()=>{if(box.parentElement?.id==='content')window.dispatchEvent(new Event('pdfReady'))};
+      const update=()=>{tools.sync();if(box.parentElement?.id==='content')window.dispatchEvent(new Event('pdfReady'))};
       view.replaceChildren(spread);view.scrollTop=0;view.scrollLeft=0;
       if(mode==='scroll'){
         const firstNum=current;
@@ -295,7 +299,11 @@
         };
       }else{
         view.onscroll=null;spread.append(first);
-        if(mode==='double'&&current<doc.numPages)spread.append(await extra(current+1));
+        if(mode==='double'){
+          if(box.even&&current%2&&current>1)spread.prepend(await extra(current-1));
+          else if(box.even&&current===1){const pad=$('div','pdf-pad');pad.style.width=viewport.width+'px';spread.prepend(pad)}
+          else if(current<doc.numPages)spread.append(await extra(current+1));
+        }
       }
       update();
     }

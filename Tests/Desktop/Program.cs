@@ -318,6 +318,11 @@ class DesktopTest
         await Check("queries.md","$t('#content .pl-query')");
         await Check("example.pdf","$t('#content .pl-pdf-view canvas')?.width>0","pdf");
         await Until("$t('#content .pdf-type span')","PDF text layer");
+        await Click("#content .pdf-thumbs");
+        await Until("$t('#content .thumbnail-list canvas')","PDF thumbnails");
+        await Click("#content .pdf-thumbs");
+        await Js("window.bibTest=papers.parse('@article{sky, title={Star Field},author={Chen},year={2024}}','.bib')");
+        await Until("bibTest[0]?.title==='Star Field'","BibTeX reader");
         await Js("(()=>{const n=$t('#content .pdf-type span').firstChild,r=document.createRange();r.setStart(n,0);r.setEnd(n,n.length);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))})()");
         await Until("!$t('#studyToolbar').hidden","PDF annotation toolbar");
         await Click("#studyToolbar [data-color=amber]");

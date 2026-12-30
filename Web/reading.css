@@ -26,3 +26,16 @@ input,select,button{accent-color:var(--accent)}
 #content.number-math{counter-reset:equation}
 #content.number-math .math-display:after{counter-increment:equation;content:"(" counter(equation) ")";color:var(--quiet);font-size:.82em;float:right}
 #content table{overscroll-behavior:contain}
+.thumbnail-list{display:flex;gap:6px;overflow:auto;max-height:172px;padding:8px;background:var(--rail)}
+.thumbnail-list button{flex:none;display:grid;justify-items:center}
+.thumbnail-list canvas{box-shadow:0 1px 4px #0002}
+.pdf-art .pdf-crossref,.pdf-art .pdf-box-mark{position:absolute;padding:0;border-radius:0;z-index:2}
+.pdf-art .pdf-crossref:hover{background:#518cd02a}
+.pdf-art .pdf-box-mark{border:2px solid #cb7726;background:#cc823123;z-index:3}
+.pdf-pick .pdf-art,.pdf-pick .pdf-art *{cursor:crosshair!important;user-select:none;touch-action:none}
+.pl-toolbar [aria-pressed=true]{background:var(--select);color:var(--accent)}
+#references aside button{display:block;text-align:left;width:100%;overflow-wrap:anywhere;white-space:normal}
+.paper-cite{padding:14px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;user-select:text}
+.paper-cite p{font:17px/1.8 var(--serif)}
+.ref-text:has([data-format=pdf]){padding:0}
+.ref-text .pl-toolbar{flex-wrap:wrap;max-height:116px;overflow:auto}

@@ -358,6 +358,13 @@ internal sealed partial class ReaderStore : IDisposable
                     if(m.Success&&int.TryParse(m.Groups[1].Value,out var n))order[name]=n;
                 }
                 return order;
+            case "bibliography":
+                var bib=Param(data,"path");
+                if(!pages.ContainsKey(bib)||Path.GetExtension(bib).ToLowerInvariant() is not (".json" or ".bib" or ".ris"))throw new IOException("请选择文献文件。");
+                using(var reader=new StreamReader(current.OpenDocument(bib))){
+                    if(reader.BaseStream.Length>8000000)throw new IOException("文献列表超过 8 MB。");
+                    return reader.ReadToEnd();
+                }
             case "compare":
                 var sourcePath=Param(data,"path");
                 if(!pages.ContainsKey(sourcePath)||!VaultFiles.IsNote(sourcePath))throw new IOException("请选择 Markdown 笔记。");

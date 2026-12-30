@@ -86,11 +86,11 @@ window.desks=(()=>{
   }
   function reference(p,body){
     const select=el('div',null,'ref-picker'),query=el('input'),matches=el('div'),page=el('div',null,'prose ref-text');
-    const docs=notes(),map=new Map(docs.map(f=>[f.path,f.title]));
+    const docs=reader.vault.files.filter(f=>/\.(md|pdf|epub)$/i.test(f.path)),map=new Map(docs.map(f=>[f.path,f.title]));
     if(!map.has(p.path))p.path=firstOther()||docs[0]?.path;
     if(!p.path){body.textContent='库中没有可供对读的 Markdown。';return}
     let token=0;
-    query.type='search';query.setAttribute('aria-label','查找参考笔记');query.placeholder='搜索库中的笔记';
+    query.type='search';query.setAttribute('aria-label','查找参考笔记');query.placeholder='查找笔记、PDF 或 EPUB';
     const jump=textButton('↗','在主栏打开参考笔记',()=>reader.go(p.path));
     select.append(query,jump,matches);matches.hidden=true;body.append(select,page);
     async function render(path,anchor){
@@ -99,7 +99,7 @@ window.desks=(()=>{
         const note=await api('note',{path});
         if(token!==seq||!page.isConnected)return;
         if(p.path!==path){p.path=path;p.ratio=0;persist()}
-        page.innerHTML=note.html;
+        page.innerHTML=note.html;page.dataset.path=path;window.renderFormats(page);
         const target=anchor&&Array.from(page.querySelectorAll('[id]')).find(n=>n.id===anchor||n.textContent===anchor);
         for(const n of page.querySelectorAll('[id]'))n.removeAttribute('id');
         if(!page.querySelector('h1'))page.prepend(el('h1',note.title));

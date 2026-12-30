@@ -1,5 +1,6 @@
 'use strict';
-window.leafCommands=[["compatibility","Obsidian 兼容性","tune","书签 主题 公式 插件",false],
+window.leafCommands=[["papers","文献与引用","book","BibTeX Zotero DOI 引文 PDF",false],
+  ["compatibility","Obsidian 兼容性","tune","书签 主题 公式 插件",false],
   ['flow','沉浸阅读','book','段落聚焦 居中 纸纹 进度环',true]];
 window.flow=(()=>{
   const {panel,el,button}=library,$=id=>document.getElementById(id),body=$('content'),port=$('scroller');
