@@ -5,7 +5,7 @@
  box.innerHTML='<div class="sy-row"><span>隐私阅读<small>仅在内存中索引，不保留本次笔记、摘录和进度。</small></span><button id="syPrivacy">进入</button></div>'+
  '<div hidden id="syCaution"><p></p><button id="syConfirm">确认切换</button><button id="syCancel">取消</button></div>'+
  '<details><summary>正文样式 CSS</summary><p>仅影响正文，可调整字体、段距、颜色。禁止加载外部资源。</p><textarea rows="5" maxlength="20000" spellcheck="false" id="customCss" aria-label="自定义正文 CSS" placeholder="h2 { letter-spacing: .08em; }"></textarea><button id="syApply">应用样式</button><button id="syReset">清空</button><small id="syCssState" role="status"></small></details>'+
- '<details><summary id="syRelease">关于页间 · 3.0.0</summary><p id="syInfo"></p><p>仅手动操作时连接 GitHub，验证最新发行清单的数字签名。文件校验在本机完成。</p><button id="syCheck">检查更新</button><button id="syVerify">校验下载文件</button><small id="syStatus" role="status"></small><button id="syVisit" hidden>查看新版</button></details>';
+ '<details><summary id="syRelease">关于页间 · 3.0.0</summary><p id="syInfo"></p><p>默认手动检查更新。可在窗口设置启用启动检查。将验证最新发行清单的数字签名。文件校验在本机完成。</p><button id="syCheck">检查更新</button><button id="syVerify">校验下载文件</button><small id="syStatus" role="status"></small><button id="syVisit" hidden>查看新版</button></details>';
  const perf=document.createElement('details');
  perf.innerHTML='<summary>性能与索引</summary><p id="perfSummary"></p><label>解析线程 <select id="perfThreads"></select></label>　<label>页面缓存 <select id="perfCache"></select></label><p><button id="purgePages">释放缓存</button> <button id="rebuild">重建索引</button></p><small id="perfState" role="status"></small>';
  box.append(perf);

@@ -453,6 +453,9 @@ class DesktopTest
         await Click("#resetStyle");
         await Js("api('search',{query:'title:夏季 AND is:read'}).then(rows=>window.fieldMatches=rows)");
         await Until("window.fieldMatches?.some(r=>r.title==='夏季大三角')","reading state and title search");
+        await Js("window.nativeOptions.open()");
+        await Until("$t('#windowPrefs[open] #nativeShortcuts .shortcut-row')","native Windows preferences");
+        await Js("$t('#windowPrefs').close()");
         await Editions();
         await Js("window.maps.open()");
         await Until("$t('#maps svg [data-point]')","interactive atlas");

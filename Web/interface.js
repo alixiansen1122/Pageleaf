@@ -106,6 +106,7 @@ window.createInterface=(ui,host)=>{
     slot.before(b);
   }
   const lookup=new Map(commands.map(c=>[c.id,c]));
+  window.bindWindowCommands?.(commands,run);
   let matches=[],selected=0;
   function run(c){
     if(!c?.enabled())return;

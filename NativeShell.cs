@@ -14,8 +14,7 @@ public sealed partial class ReaderWindow
     private HwndSource? shortcut;
     private IntPtr ShortcutHook(IntPtr hwnd,int msg,IntPtr wParam,IntPtr lParam,ref bool handled){
         if(msg==0x312&&wParam.ToInt32()==71){
-            if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
-            Activate();Web.Focus();Send(new{@event="quickFind",detail=new{}});handled=true;
+            RestoreVisible();Web.Focus();Send(new{@event="quickFind",detail=new{}});handled=true;
         }
         return IntPtr.Zero;
     }
@@ -53,11 +52,12 @@ public sealed partial class ReaderWindow
         ConfigureFrame();
         Closing+=(_,_)=>Hotkey(false);
         SourceInitialized+=(_,_)=>{
+            InitWindowOptions();
             if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))SetAttribute(33,2);
             backdrop=CanUseBackdrop && SetAttribute(38,2);
             ConfigureFrame();
         };
-        StateChanged+=(_,_)=>FrameState();
+        StateChanged+=(_,_)=>{FrameState();WindowStateUpdated();};
         Activated+=(_,_)=>FrameState();
         Deactivated+=(_,_)=>FrameState();
     }
@@ -76,7 +76,7 @@ public sealed partial class ReaderWindow
     }
 
     private object WindowInfo()=>new {maximized=WindowState==WindowState.Maximized,topmost=Topmost,
-        active=IsActive,backdrop,full,nativeDrag};
+        active=IsActive,backdrop,full,nativeDrag,miniMode};
     private void TintFrame()
     {
         if(!OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))return;
@@ -130,6 +130,7 @@ public sealed partial class ReaderWindow
                 if(!full)WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
                 break;
             case "pin":Topmost=!Topmost;FrameState();break;
+            case "mini":SetMini(!miniMode);break;
             case "close":Dispatcher.BeginInvoke(Close);break;
             case "drag":
                 if(System.Windows.Input.Mouse.LeftButton==System.Windows.Input.MouseButtonState.Pressed)

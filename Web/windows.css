@@ -1,0 +1,18 @@
+#windowPrefs{width:min(900px,94vw)}
+#windowPrefs h3{margin-top:0;font-size:15px}
+#windowPrefs p{font-size:13px;line-height:1.7;color:var(--quiet)}
+#windowPrefs aside label{display:flex;align-items:center;gap:8px;margin:16px 0;font-size:14px}
+#windowPrefs input:not([type=checkbox]){border:1px solid var(--edge);background:var(--paper);color:var(--ink);border-radius:5px;padding:7px 10px;font-size:13px;width:100%;min-width:0}
+#windowPrefs .shortcut-row{display:grid;grid-template-columns:minmax(105px,1fr) minmax(70px,.65fr) minmax(115px,1fr);gap:5px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0;font-size:14px}
+.shortcut-row small{color:var(--quiet)}
+#restoreMini{display:none}
+.mini-reader #restoreMini{display:flex;flex:none;font-size:12px;padding:6px;color:var(--active)}
+body.mini-reader #caption :is(#paletteButton,#onTop,#quickFile,#tabList,#pageTabs,#windowName,#newTab,#windowBrand,#newWindow,#winMax,#studyClock),
+body.mini-reader #reader :is(.topbar,#left,#right,#historyLane,#stackPane,#trailTabs,.desk-panel,#readMode,#readingTime,#prevChapter,#nextChapter,#backdrop){display:none}
+.mini-reader .read-foot{gap:3px}
+.mini-reader #content{padding-inline:12px}
+.mini-reader #caption{--caption:34px}
+.mini-reader #windowActions button{width:34px}
+body.text-contrast{--quiet:var(--ink);--faint:var(--ink);--body:var(--ink);--edge:color-mix(in srgb,var(--ink) 60%,var(--paper))}
+body.text-contrast :focus-visible{outline:3px solid var(--ink)!important;outline-offset:1px}
+body.text-contrast #content a{text-decoration:underline}

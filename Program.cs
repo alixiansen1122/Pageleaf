@@ -36,7 +36,7 @@ public static class Program
         }
         try{
             var app=new Application();
-            var main=new ReaderWindow(data);
+            var main=new ReaderWindow(data){MainReader=true};
             main.Store.InitialRoot=selected;
             if(preview.Length>0)main.Store.Preview(preview);
             if(another)main.Store.Launch=new{shelf=true};
@@ -54,7 +54,7 @@ public sealed partial class ReaderWindow : Window
     internal readonly List<string> Errors=[];
     internal TaskCompletionSource<bool> Started=new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly string profile;
-    private bool closed, full, closing, flushed;
+    private bool closed, full, closing, flushed, initialized;
     private WindowState savedState;
     private const string Base="https://app.pageleaf.invalid/";
     private const string Home=Base+"index.html";
@@ -92,7 +92,7 @@ public sealed partial class ReaderWindow : Window
             flushed=true;
             await Dispatcher.InvokeAsync(Close);
         };
-        Closed+=(_,_)=>{closed=true;Store.Dispose();Web.Dispose();};
+        Closed+=(_,_)=>{closed=true;ReleaseWindowOptions();Store.Dispose();Web.Dispose();};
     }
 
     internal static async Task Listen(string channel)
@@ -108,8 +108,7 @@ public sealed partial class ReaderWindow : Window
                 if(target==null)continue;
                 if(root.StartsWith("--preview ",StringComparison.Ordinal)){target.OpenPreview(root[10..]);continue;}
                 if(root=="--new-window"){target.NewWindow(target.Store.ActiveRoot);continue;}
-                if(target.WindowState==WindowState.Minimized)target.WindowState=WindowState.Normal;
-                target.Activate();
+                target.RestoreVisible();
                 if(root.Length>0 && Path.IsPathFullyQualified(root)){
                     if(target.Store.ActiveRoot!=null)target.NewWindow(root);
                     else if(!target.Started.Task.IsCompleted)target.Store.InitialRoot=root;
@@ -280,9 +279,12 @@ public sealed partial class ReaderWindow : Window
                     var dest=ReaderStore.Param(data,"root");
                     var peer=Application.Current.Windows.OfType<ReaderWindow>().FirstOrDefault(x=>x.Store.Profile==Store.Profile&&!x.Store.PrivateActive&&x.Store.ActiveRoot==dest);
                     if(peer==null||Store.PrivateActive)throw new IOException("对应窗口已关闭。");
-                    if(peer.WindowState==WindowState.Minimized)peer.WindowState=WindowState.Normal;
-                    peer.Activate();peer.Send(new{@event="openPeer",detail=new{root=dest,path=ReaderStore.Param(data,"path")}});
+                    peer.RestoreVisible();peer.Send(new{@event="openPeer",detail=new{root=dest,path=ReaderStore.Param(data,"path")}});
                     value=true;break;
+                case "windowOptions":
+                    ConfigureOptions(data);value=WindowInfo();break;
+                case "publishJumpTasks":
+                    value=PublishJumpTasks(data);break;
                 case "window":
                     value=WindowCommand(data);break;
                 case "fonts":
@@ -333,13 +335,17 @@ public sealed partial class ReaderWindow : Window
                     if(!closed)Title=Path.GetFileName(Path.TrimEndingDirectorySeparator(path==":demo:"?"观星笔记":path))+"  ·  页间";
                     break;
                 default:
-                    if(method=="clear")CloseSiblings();
+                    if(method=="clear"){CloseSiblings();ResetWindowOptions();}
                     value=await Store.CallAsync(method,data);
                     if(method is "clear" or "home")Title="页间  ·  Pageleaf";
                     if(method=="clear"&&!closed)await Web.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);
                     break;
             }
             Send(new{id,value});
+            if(method=="init"&&!closed){
+                Send(new{@event="shellReady",detail=new{primary=MainReader&&!Store.PrivateActive,interactive=ShowActivated,first=!initialized}});
+                initialized=true;
+            }
         }
         catch(Exception ex)
         {
@@ -379,6 +385,7 @@ public sealed partial class ReaderWindow : Window
     private void FullScreen(bool state)
     {
         if(state==full)return;
+        if(state&&miniMode)SetMini(false);
         full=state;
         if(state){
             savedState=WindowState;WindowState=WindowState.Normal;WindowChromeOff();WindowStyle=WindowStyle.None;
