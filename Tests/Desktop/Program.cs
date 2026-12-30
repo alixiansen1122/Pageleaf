@@ -395,6 +395,17 @@ class DesktopTest
     static async Task Run(){
         elapsed.Start();
         string storage=Path.Combine(output,Guid.NewGuid().ToString("N"));
+        var checkDir=Path.Combine(output,"recovery-"+Guid.NewGuid().ToString("N"));
+        var testProfile=new ReaderProfile(checkDir);
+        testProfile.Data.LastRoot="one";testProfile.WriteState();
+        testProfile.Data.LastRoot="two";testProfile.WriteState();
+        var testState=Path.Combine(checkDir,"reader.json");
+        File.WriteAllText(testState,"{");
+        var restored=new ReaderProfile(checkDir);
+        if(!restored.Recovered||restored.Data.LastRoot!="one"||!File.Exists(testState))throw new Exception("state recovery failed");
+        restored.ClearState();
+        if(Directory.EnumerateFiles(checkDir).Any())throw new Exception("backup cleanup failed");
+        Console.WriteLine("OK recovered damaged profile and cleared backup");
         await StartReader(storage);
         await Until("!$t('#home').hidden","home");
         await Shot("welcome");
@@ -518,7 +529,7 @@ class DesktopTest
         await Until("$t('#tree').innerText.includes('观测手记')","persisted bookmark");
         await Click("#openSettings");await Click("#clearRecords");await Click("#confirmClear");
         await Until("!$t('#home').hidden && !$t('#recentList').children.length","cleared history");
-        if(File.Exists(Path.Combine(storage,"reader.json"))|| Directory.EnumerateFiles(Path.Combine(storage,"Search")).Any()) throw new Exception("residual index or state");
+        if(Directory.EnumerateFiles(storage,"reader.json*").Any()|| Directory.EnumerateFiles(Path.Combine(storage,"Search")).Any()) throw new Exception("residual index or state");
         await PrivateMode(storage);
         string work=Path.Combine(output,"TestLibrary-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);

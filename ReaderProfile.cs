@@ -16,10 +16,40 @@ internal sealed class ReaderProfile
     {
         DirectoryPath=Path.GetFullPath(directory);
         Directory.CreateDirectory(DirectoryPath);
-        var file=Path.Combine(DirectoryPath,"reader.json");
-        if(!File.Exists(file))return;
-        try{Data=JsonSerializer.Deserialize<ReaderStore.Preferences>(File.ReadAllBytes(file),ReaderStore.Json)??new();}
-        catch(JsonException){File.Move(file,file+"."+DateTimeOffset.Now.ToUnixTimeMilliseconds()+".bad");}
+        foreach(var path in new[]{FilePath,FilePath+".new",FilePath+".bak"}){
+            if(!File.Exists(path))continue;
+            try{
+                var saved=JsonSerializer.Deserialize<ReaderStore.Preferences>(File.ReadAllBytes(path),ReaderStore.Json);
+                if(saved?.Libraries==null||saved.Recent==null||saved.Settings==null)throw new JsonException();
+                Data=saved;
+                if(path!=FilePath){File.Copy(path,FilePath);Recovered=true;}
+                break;
+            }catch(JsonException){
+                File.Move(path,FilePath+"."+Guid.NewGuid().ToString("N")+".bad");
+            }
+        }
+    }
+
+    internal bool Recovered {get;set;}
+    private string FilePath=>Path.Combine(DirectoryPath,"reader.json");
+
+    internal void WriteState()
+    {
+        var tmp=FilePath+".new";
+        File.Delete(tmp);
+        using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            JsonSerializer.Serialize(stream,Data,ReaderStore.Json);
+        if(!File.Exists(FilePath))File.Move(tmp,FilePath);
+        else File.Replace(tmp,FilePath,FilePath+".bak");
+    }
+
+    internal void ClearState()
+    {
+        foreach(var path in Directory.EnumerateFiles(DirectoryPath,"reader.json*")){
+            if(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path),
+                @"^reader\.json(?:\.(?:new|bak)|\.(?:\d{13}|[a-f0-9]{32})\.bad)?$"))File.Delete(path);
+        }
+        Recovered=false;
     }
 
     // Apply only the changes made in the submitting window. Durations/visits are increments,

@@ -20,7 +20,6 @@ internal sealed partial class ReaderStore : IDisposable
         Launch=new{path=Path.GetFileName(PreviewFile),shelf=false,preview=true};
     }
     private string IndexDir => Path.Combine(BasePath,"Search");
-    private string StateFile => Path.Combine(BasePath,"reader.json");
     private readonly Action<string,object> send;
     internal readonly ReaderProfile Profile;
     private SemaphoreSlim gate => Profile.Gate;
@@ -88,9 +87,7 @@ internal sealed partial class ReaderStore : IDisposable
     private void WriteState()
     {
         if(Private)return;
-        string tmp=StateFile+".new";
-        File.WriteAllBytes(tmp,JsonSerializer.SerializeToUtf8Bytes(preferences,Json));
-        File.Move(tmp,StateFile,true);
+        Profile.WriteState();
     }
 
     private Dictionary<string,string> Covers(Vault v)
@@ -149,6 +146,7 @@ internal sealed partial class ReaderStore : IDisposable
 
     private void UpdateFiles(Vault vault)
     {
+        ResetRendered();
         pages = new Dictionary<string,Entry>(StringComparer.OrdinalIgnoreCase);
         foreach(var entry in vault.Files())pages.TryAdd(entry.Path,entry);
     }
@@ -314,14 +312,15 @@ internal sealed partial class ReaderStore : IDisposable
                 string first=Launch==null?preferences.LastRoot:"";
                 if(!string.IsNullOrEmpty(InitialRoot)){first=InitialRoot;InitialRoot=null;settings["resume"]=true;}
                 var launch=Launch;Launch=null;
-                return new {launch,recent=preferences.Recent.Select(root=>new{root,name=DisplayName(root)}).ToArray(),settings,lastRoot=first};
+                bool recovered=!Private&&Profile.Recovered;
+                if(recovered)Profile.Recovered=false;
+                return new {launch,recovered,recent=preferences.Recent.Select(root=>new{root,name=DisplayName(root)}).ToArray(),settings,lastRoot=first};
             case "open":return Open(chosen??Param(data,"root"));
             case "save":return Save(data);
             case "home":CloseBook();preferences.LastRoot="";WriteState();return true;
             case "clear":
                 CloseBook();Profile.Data=new();privateSession=null;
-                File.Delete(StateFile);
-                File.Delete(StateFile+".new");
+                Profile.ClearState();
                 if(Directory.Exists(IndexDir) && !File.GetAttributes(IndexDir).HasFlag(FileAttributes.ReparsePoint))
                     foreach(string file in Directory.EnumerateFiles(IndexDir,"vault-v1-*.sqlite*"))
                         if(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(file),@"^vault-v1-[A-Fa-f0-9]{64}\.sqlite(?:-shm|-wal|-journal)?$"))File.Delete(file);
@@ -354,7 +353,7 @@ internal sealed partial class ReaderStore : IDisposable
                 return current.Links();
             case "note":
                 if(!pages.TryGetValue(Param(data,"path"),out var page))throw new FileNotFoundException("找不到笔记，可能已被移动。");
-                string html=renderer.Render(page.Path);
+                string html=RenderPage(page,renderer);
                 return new {html,backlinks=current.Backlinks(page.Path),page.Title,page.Path};
             case "search":
                 firstIndex?.GetAwaiter().GetResult();
@@ -388,7 +387,7 @@ internal sealed partial class ReaderStore : IDisposable
         indexLifetime?.Cancel();
         try{firstIndex?.GetAwaiter().GetResult();}catch(Exception){}
         firstIndex=null;indexLifetime?.Dispose();indexLifetime=null;coverMemo.Clear();
-        peerMoves.Clear();current?.Dispose();current=null;renderer=null;pages.Clear();
+        ResetRendered();peerMoves.Clear();current?.Dispose();current=null;renderer=null;pages.Clear();
     }
 
     public void Dispose()

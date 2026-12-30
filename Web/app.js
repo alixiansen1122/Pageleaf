@@ -509,7 +509,7 @@
   const progress=()=>pager.progress();
   const visibleProgress=()=>current&&maxScroll()===0&&!article.querySelector('.pl-format')&&
     Array.from(article.querySelectorAll('img')).every(img=>img.complete)?1:progress();
-  const snapshot=()=>current&&{path:current.path,top:pager.paged()?null:scroller.scrollTop,ratio:progress(),width:article.clientWidth,size:prefs.size};
+  const snapshot=()=>current&&{path:current.path,top:pager.paged()||pager.vertical()?null:scroller.scrollTop,ratio:progress(),width:article.clientWidth,size:prefs.size};
   function persistPosition(){
     clearTimeout(saveTimer);
     if(!current||!vault||!positionDirty)return;
@@ -592,7 +592,7 @@
   function applyRestore(){
     if(!current||!restore||Date.now()>restore.until)return;
     if(restore.target)align(restore.target);
-    else if(restore.pixel!=null&&!pager.paged())pager.position(restore.pixel);
+    else if(restore.pixel!=null&&!pager.paged()&&!pager.vertical())pager.position(restore.pixel);
     else pager.position(restore.ratio*maxScroll());
   }
   new ResizeObserver(()=>{applyRestore();scheduleReading()}).observe(article);
@@ -1043,6 +1043,7 @@
       recent=init.recent||[];usePrefs(init.settings);
       showHome();
       if(prefs.resume&&init.lastRoot)await openVault(init.lastRoot,false,init.launch);
+      if(init.recovered)toast('本机记录异常，已从上一次的备份恢复。');
     }catch(e){showHome();report(e)}
   }
   start();
