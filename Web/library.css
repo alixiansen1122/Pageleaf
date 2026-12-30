@@ -32,3 +32,4 @@
  body.print-book #volume .prose{color:#111;font-size:12pt}
  body.print-book #volume img{max-width:100%;break-inside:avoid}
 }
+#searchOps{display:flex;align-items:center;gap:12px;padding:10px 20px;color:var(--quiet);font-size:13px}#searchOps select{flex:1;min-width:0;border:1px solid var(--edge);color:var(--body);font:inherit;background:var(--paper);border-radius:6px;padding:5px}#searchOps button{padding:4px}#searchSyntax{font-size:13px;padding:8px 20px;line-height:1.9;background:var(--rail)}

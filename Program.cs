@@ -252,6 +252,13 @@ public sealed partial class ReaderWindow : Window
             {
                 case "frame":
                     FrameTheme(data);value=WindowInfo();break;
+                case "switchWindow":
+                    var dest=ReaderStore.Param(data,"root");
+                    var peer=Application.Current.Windows.OfType<ReaderWindow>().FirstOrDefault(x=>x.Store.Profile==Store.Profile&&!x.Store.PrivateActive&&x.Store.ActiveRoot==dest);
+                    if(peer==null||Store.PrivateActive)throw new IOException("对应窗口已关闭。");
+                    if(peer.WindowState==WindowState.Minimized)peer.WindowState=WindowState.Normal;
+                    peer.Activate();peer.Send(new{@event="openPeer",detail=new{root=dest,path=ReaderStore.Param(data,"path")}});
+                    value=true;break;
                 case "window":
                     value=WindowCommand(data);break;
                 case "fonts":

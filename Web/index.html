@@ -24,6 +24,8 @@
   <script defer src="reader-layout.js"></script>
   <link rel="stylesheet" href="desktop.css">
   <script defer src="desktop.js"></script>
+  <script defer src="lib/pinyin.js"></script>
+  <script defer src="search.js"></script>
   <link rel="stylesheet" href="library.css">
   <script defer src="library.js"></script>
   <script defer src="app.js"></script>
@@ -315,6 +317,12 @@
       <input type="text" id="searchInput" autocomplete="off" placeholder="搜索标题或正文" aria-label="搜索全库" spellcheck="false">
       <button class="icon sm" data-close data-icon="x" aria-label="关闭搜索"></button>
     </div>
+    <div id="searchOps">
+      <label><input id="searchAll" type="checkbox"> 已打开的库</label><button id="saveQuery">保存搜索</button><select id="queryList" aria-label="保存的搜索与历史"></select>
+      <button id="searchHelp">搜索语法</button>
+      <button id="clearQueries">清空</button>
+    </div>
+    <div id="searchSyntax" hidden>空格或 AND 表示同时包含，OR 表示任一，NOT 排除。双引号匹配短语。输入拼音或首字母匹配标题。<br>例如　tag:星座　path:图鉴　file:月　type:pdf　modified:7d　created:2026-01-01　has:highlight　has:backlink　re:夏.*夜</div>
     <div class="search-label" id="searchHint"></div>
     <div id="results" role="listbox" aria-label="搜索结果"></div>
     <div class="search-help"><span>↑ ↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span></div>

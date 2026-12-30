@@ -329,7 +329,19 @@ internal sealed class ReaderStore : IDisposable
             case "search":
                 firstIndex?.GetAwaiter().GetResult();
                 var q=Param(data,"query");
-                return current.Search(q[..Math.Min(512,q.Length)]);
+                var marked=Notes.Study["marks"]?.AsArray().Select(m=>m?["path"]?.ToString()??"").ToHashSet()??[];
+                if(!Private&&data.TryGetProperty("across",out var across)&&across.ValueKind==JsonValueKind.True){
+                    var roots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var found=new List<object>();
+                    foreach(var s in Profile.Stores.Keys.Prepend(this)){
+                        if(s.Private||s.current==null||s.firstIndex is {IsCompletedSuccessfully:false}||!roots.Add(s.current.Root))continue;
+                        var marks=s.Notes.Study["marks"]?.AsArray().Select(m=>m?["path"]?.ToString()??"").ToHashSet()??[];
+                        foreach(var hit in s.current.Find(q[..Math.Min(512,q.Length)],marks).Take(40))
+                            found.Add(new {hit.Path,hit.Title,snippet=s.DisplayName(s.current.Root)+" · "+hit.Snippet,root=s.current.Root});
+                    }
+                    return found;
+                }
+                return current.Find(q[..Math.Min(512,q.Length)],marked);
             case "refresh":
                 current.Index(ending.Token);
                 UpdateFiles(current);

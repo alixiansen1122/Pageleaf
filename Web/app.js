@@ -797,8 +797,10 @@
   function chooseResult(i){
     const item=results[i];if(!item)return;
     const query=$('searchInput').value.trim();
+      window.searchTools.remember(query);
     $('searchBox').close();
-    navigate(item.path,{query}).catch(report);
+      if(item.root&&item.root!==vault.root){window.api('switchWindow',{root:item.root,path:item.path}).catch(report);return}
+      navigate(item.path,{query:/[:"]|\s(?:AND|OR|NOT)\s/i.test(query)?'':query}).catch(report);
   }
   function showResults(items,q){
     results=items;resultIndex=-1;
@@ -807,6 +809,7 @@
     items.forEach((item,i)=>{
       const btn=el('button','nav-item');btn.setAttribute('role','option');btn.title=item.path;
       btn.id='result-'+i;btn.tabIndex=-1;btn.dataset.path=item.path;btn.setAttribute('aria-selected','false');
+      if(item.root&&item.root!==vault.root)delete btn.dataset.path;
       const box=el('span','meta'),title=el('strong'),desc=el('small');
       highlighted(title,item.title,q);highlighted(desc,item.snippet||item.path,q);
       box.append(title,desc);btn.append(icon(q?'file':'history'),box);list.append(btn);
@@ -835,17 +838,20 @@
     results=[];resultIndex=-1;$('results').replaceChildren();$('searchHint').textContent='正在搜索…';
     searchTimer=setTimeout(async()=>{
       try{
-        const items=await window.api('search',{query:q});
+          const items=await window.api('search',{query:q,across:$('searchAll').checked});
+          if(id===searchId&&/^[a-z]{2,}$/i.test(q))await window.searchTools.expand(items,q,()=>id!==searchId);
         if(id===searchId&&$('searchBox').open)showResults(items,q);
       }catch(e){if(id===searchId)$('searchHint').textContent=e.message}
     },120);
   }
   function showSearch(){
     if(!vault||loading)return;
-    hideTools();closeFind();$('searchInput').value='';present('searchBox');$('searchInput').focus();runSearch();
+    hideTools();closeFind();$('searchInput').value='';present('searchBox');window.searchTools.refresh();$('searchInput').focus();runSearch();
   }
   on('vaultSearch',showSearch);
   $('searchInput').addEventListener('input',runSearch);
+  $('searchAll').onchange=runSearch;
+  window.addEventListener('openPeer',e=>{if(vault?.root===e.detail.root)desktop.open(e.detail.path)});
   $('searchInput').addEventListener('keydown',e=>{
     if(e.isComposing)return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){

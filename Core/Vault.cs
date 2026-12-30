@@ -12,7 +12,7 @@ public record Entry(string Path, string Title, long Modified)
 public record Hit(string Path, string Title, string Snippet);
 public record GraphNode(string Path, string[] Targets, string[] Tags);
 
-public sealed class Vault : IDisposable
+public sealed partial class Vault : IDisposable
 {
     private readonly VaultFiles _source;
     private readonly string _database;
@@ -236,6 +236,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             tx.Commit();
             _catalog = next;
+            lock(recentQueries)recentQueries.Clear();
             progress?.Invoke(notes.Count);
         }
     }

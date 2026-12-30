@@ -17,3 +17,4 @@ Redistributed software and notices
 - LZ-String 1.5.0, MIT. See lz-string-LICENSE.txt.
 - Installer built using Inno Setup by Jordan Russell and Martijn Laan. Chinese language file by its community translators.
 
+- pinyin-pro 3.29.5, MIT. See pinyin-LICENSE.txt.
