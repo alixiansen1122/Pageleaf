@@ -861,6 +861,7 @@
     const list=$('results');
     list.children[resultIndex]?.setAttribute('aria-selected','false');
     resultIndex=(i+results.length)%results.length;
+    window.discovery.detail(results[resultIndex]);
     const btn=list.children[resultIndex];btn.setAttribute('aria-selected','true');
     btn.scrollIntoView({block:'nearest'});$('searchInput').setAttribute('aria-activedescendant',btn.id);
   }
@@ -869,11 +870,12 @@
     const query=$('searchInput').value.trim();
       window.searchTools.remember(query);
     $('searchBox').close();
+      if(item.prior){openVault(item.root,false,{path:item.path});return}
       if(item.root&&item.root!==vault.root){window.api('switchWindow',{root:item.root,path:item.path}).catch(report);return}
-      navigate(item.path,{query:/[:"]|\s(?:AND|OR|NOT)\s/i.test(query)?'':query}).catch(report);
+      navigate(item.path,{anchor:item.anchor||'',query:/[:"]|\s(?:AND|OR|NOT)\s/i.test(query)?'':query}).catch(report);
   }
   function showResults(items,q){
-    results=items;resultIndex=-1;
+    window.discovery.update(items);results=items;resultIndex=-1;
     $('searchHint').textContent=q?(items.length?'匹配笔记 · '+items.length:'没有匹配的笔记，换个词试试。'):'最近阅读';
     const list=$('results');list.replaceChildren();
     items.forEach((item,i)=>{
@@ -881,14 +883,15 @@
       btn.id='result-'+i;btn.tabIndex=-1;btn.dataset.path=item.path;btn.setAttribute('aria-selected','false');
       if(item.root&&item.root!==vault.root)delete btn.dataset.path;
       const box=el('span','meta'),title=el('strong'),desc=el('small');
-      highlighted(title,item.title,q);highlighted(desc,item.snippet||item.path,q);
+      discovery.highlight(title,item.title,q);discovery.highlight(desc,item.snippet||item.path,q);
+      btn.onpointerenter=()=>discovery.detail(item);
       box.append(title,desc);btn.append(icon(q?'file':'history'),box);list.append(btn);
       btn.onclick=()=>chooseResult(i);
     });
     list.scrollTop=0;selectResult(0);
   }
   function runSearch(){
-    const id=++searchId;clearTimeout(searchTimer);
+    const id=++searchId;clearTimeout(searchTimer);discovery.clear();
     const q=$('searchInput').value.trim();$('searchInput').removeAttribute('aria-activedescendant');
     if(!q){
       let items=vault.history.filter(p=>files.has(p)).slice(0,12).map(p=>files.get(p));
@@ -908,8 +911,8 @@
     results=[];resultIndex=-1;$('results').replaceChildren();$('searchHint').textContent='正在搜索…';
     searchTimer=setTimeout(async()=>{
       try{
-          const items=await window.api('search',{query:q,across:$('searchAll').checked});
-          if(id===searchId&&/^[a-z]{2,}$/i.test(q))await window.searchTools.expand(items,q,()=>id!==searchId);
+          const items=await window.discovery.search(q,showResults);if(!items)return;
+          if(id===searchId&&discovery.plain()&&/^[a-z]{2,}$/i.test(q))await window.searchTools.expand(items,q,()=>id!==searchId);
         if(id===searchId&&$('searchBox').open)showResults(items,q);
       }catch(e){if(id===searchId)$('searchHint').textContent=e.message}
     },120);
@@ -917,7 +920,7 @@
   function showSearch(){
     window.workPages.close();
     if(!vault||loading)return;
-    hideTools();closeFind();$('searchInput').value='';present('searchBox');window.searchTools.refresh();$('searchInput').focus();runSearch();
+    hideTools();closeFind();$('searchInput').value='';present('searchBox');window.searchTools.refresh();discovery.reset();$('searchInput').focus();runSearch();
   }
   window.addEventListener('quickFind',()=>vault?showSearch():$('openVault').focus());
   on('quickFile',()=>window.api('quickFile').catch(report));

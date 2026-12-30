@@ -158,6 +158,16 @@ public sealed partial class Vault : IDisposable
         return choices.Count == 1 ? choices[0] : null;
     }
 
+    internal void OpenExisting(CancellationToken token)
+    {
+        if(!File.Exists(_database))throw new IOException("该库还没有本机索引，请先打开一次。");
+        using var db=Connect(true);using var tx=db.BeginTransaction(deferred:true);
+        var old=LoadMetadata(db,tx,token);
+        searchable=old.Values.OrderByDescending(x=>x.Ticks).ToArray();
+        _catalog=new Catalog(searchable,[],token);
+        tx.Commit();
+    }
+
     public void Index(CancellationToken token, Action<int>? progress = null,bool force=false,string? priority=null)
     {
         lock (_indexLock)

@@ -298,6 +298,14 @@ internal sealed partial class ReaderStore : IDisposable
         }
     }
 
+    private static IReadOnlyList<Hit> SearchLibrary(Vault lib,LocalNotes state,string query)
+    {
+        var marks=(state.Study["marks"] as JsonArray??new JsonArray()).OfType<JsonObject>().GroupBy(m=>m["path"]?.ToString()??"")
+            .ToDictionary(g=>g.Key,g=>string.Join(' ',g.Select(x=>x["comment"]+" "+x["quote"])));
+        var read=state.History.Concat((state.Study["activity"] as JsonObject??new JsonObject()).Select(p=>p.Key)).ToHashSet();
+        return lib.Find(query[..Math.Min(512,query.Length)],marks.Keys.ToHashSet(),read,marks);
+    }
+
     private object? Call(string method,JsonElement data,string? chosen)
     {
         switch(method)
@@ -378,22 +386,29 @@ internal sealed partial class ReaderStore : IDisposable
                 if(!pages.TryGetValue(Param(data,"path"),out var page))throw new FileNotFoundException("找不到笔记，可能已被移动。");
                 string html=RenderPage(page,renderer);
                 return new {html,backlinks=current.Backlinks(page.Path),page.Title,page.Path};
+            case "priorSearch":
+                string priorRoot=Param(data,"root");
+                if(Private||!preferences.Recent.Contains(priorRoot,StringComparer.OrdinalIgnoreCase)||priorRoot==openPath)
+                    throw new IOException("请选择最近打开的笔记库。");
+                using(var library=new Vault(priorRoot,IndexDir)){
+                    library.OpenExisting(ending.Token);
+                    var state=preferences.Libraries.GetValueOrDefault(priorRoot.ToUpperInvariant())??new LocalNotes();
+                    return SearchLibrary(library,state,Param(data,"query"));
+                }
             case "search":
                 firstIndex?.GetAwaiter().GetResult();
                 var q=Param(data,"query");
-                var marked=Notes.Study["marks"]?.AsArray().Select(m=>m?["path"]?.ToString()??"").ToHashSet()??[];
                 if(!Private&&data.TryGetProperty("across",out var across)&&across.ValueKind==JsonValueKind.True){
                     var roots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var found=new List<object>();
                     foreach(var s in Profile.Stores.Keys.Prepend(this)){
                         if(s.Private||s.current==null||s.firstIndex is {IsCompletedSuccessfully:false}||!roots.Add(s.current.Root))continue;
-                        var marks=s.Notes.Study["marks"]?.AsArray().Select(m=>m?["path"]?.ToString()??"").ToHashSet()??[];
-                        foreach(var hit in s.current.Find(q[..Math.Min(512,q.Length)],marks).Take(40))
+                        foreach(var hit in SearchLibrary(s.current,s.Notes,q).Take(40))
                             found.Add(new {hit.Path,hit.Title,snippet=s.DisplayName(s.current.Root)+" · "+hit.Snippet,root=s.current.Root});
                     }
                     return found;
                 }
-                return current.Find(q[..Math.Min(512,q.Length)],marked);
+                return SearchLibrary(current,Notes,q);
             case "diagnostics":
                 return new {current.LastIndexMs,current.ParsedCount,current.IndexBytes,current.Workers,
                     count=pages.Count,cache=characters*2,limit=CacheLimit,ready=firstIndex?.IsCompleted??true};

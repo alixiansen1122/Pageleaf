@@ -51,6 +51,7 @@
   <script defer src="papercolor.js"></script>
   <link rel="stylesheet" href="maps.css">
   <script defer src="maps.js"></script>
+  <script defer src="discovery.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -402,7 +403,7 @@
       <button id="searchHelp">搜索语法</button>
       <button id="clearQueries">清空</button>
     </div>
-    <div id="searchSyntax" hidden>空格或 AND 表示同时包含，OR 表示任一，NOT 排除。双引号匹配短语。输入拼音或首字母匹配标题。<br>例如　tag:星座　path:图鉴　file:月　type:pdf　modified:7d　created:2026-01-01　has:highlight　has:backlink　re:夏.*夜</div>
+    <div id="searchSyntax" hidden>空格或 AND 表示同时包含，OR 表示任一，NOT 排除。双引号匹配短语。输入拼音或首字母匹配标题。<br>例如　tag:星座　path:图鉴　file:月　type:pdf　modified:7d　created:2026-01-01　has:highlight　has:backlink　re:夏.*夜<br>author:王 year:2026　is:unread　links:夏季大三角　comment:重点　near:大三角<br>选择最近库时检索缓存快照。PDF 与 Office 搜索按需逐份扫描，以文档可提取文本为限。</div>
     <div class="search-label" id="searchHint"></div>
     <div id="results" role="listbox" aria-label="搜索结果"></div>
     <div class="search-help"><span>↑ ↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span></div>

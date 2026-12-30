@@ -39,3 +39,11 @@ input,select,button{accent-color:var(--accent)}
 .paper-cite p{font:17px/1.8 var(--serif)}
 .ref-text:has([data-format=pdf]){padding:0}
 .ref-text .pl-toolbar{flex-wrap:wrap;max-height:116px;overflow:auto}
+#searchBox{max-height:86vh;overflow:auto;margin-top:min(7vh,60px);width:min(750px,93vw)}
+#results{max-height:min(35vh,365px)}
+.scope-line{display:flex;align-items:center;gap:10px;margin:10px 17px;flex-wrap:wrap}
+.scope-line select,.scope-line button{background:var(--rail);color:var(--ink);padding:5px 9px;border:1px solid var(--line);border-radius:5px;font-size:13px;max-width:190px}
+.scope-line button:first-of-type{margin-left:auto}
+.hit-details:not(:empty){padding:12px 25px;border-top:1px solid var(--line);max-height:19vh;overflow:auto;background:var(--rail);user-select:text;overflow-wrap:anywhere}
+.hit-details p{margin:7px 0;line-height:1.7}
+#searchBox mark{background:#f9d681;color:#33270e}#searchBox mark[data-tone="1"]{background:#b2dbfc}#searchBox mark[data-tone="2"]{background:#aee7c1}
