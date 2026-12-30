@@ -6,6 +6,32 @@
  '<div hidden id="syCaution"><p></p><button id="syConfirm">确认切换</button><button id="syCancel">取消</button></div>'+
  '<details><summary>正文样式 CSS</summary><p>仅影响正文，可调整字体、段距、颜色。禁止加载外部资源。</p><textarea rows="5" maxlength="20000" spellcheck="false" id="customCss" aria-label="自定义正文 CSS" placeholder="h2 { letter-spacing: .08em; }"></textarea><button id="syApply">应用样式</button><button id="syReset">清空</button><small id="syCssState" role="status"></small></details>'+
  '<details><summary id="syRelease">关于页间 · 3.0.0</summary><p id="syInfo"></p><p>仅手动操作时连接 GitHub，验证最新发行清单的数字签名。文件校验在本机完成。</p><button id="syCheck">检查更新</button><button id="syVerify">校验下载文件</button><small id="syStatus" role="status"></small><button id="syVisit" hidden>查看新版</button></details>';
+ const perf=document.createElement('details');
+ perf.innerHTML='<summary>性能与索引</summary><p id="perfSummary"></p><label>解析线程 <select id="perfThreads"></select></label>　<label>页面缓存 <select id="perfCache"></select></label><p><button id="purgePages">释放缓存</button> <button id="rebuild">重建索引</button></p><small id="perfState" role="status"></small>';
+ box.append(perf);
+ for(let n=1;n<=8;n++)$('perfThreads').add(new Option(n,n));
+ for(const n of [0,8,24,48,96])$('perfCache').add(new Option(n+' MiB',n));
+ async function metrics(){
+   const open=!!reader.vault;
+   for(const n of perf.querySelectorAll('button,select'))n.disabled=!open;
+   if(!open){$('perfSummary').textContent='打开笔记库后查看。';return}
+   const d=await api('diagnostics'),mb=x=>(x/1048576).toFixed(1);
+   $('perfSummary').textContent=d.count+' 篇 · '+(d.ready?'上次索引 '+d.lastIndexMs+' ms，解析 '+d.parsedCount+' 篇':'索引中')+' · 索引文件 '+mb(d.indexBytes)+' MiB · 页面正文缓存 '+mb(d.cache)+' MiB';
+   $('perfThreads').value=reader.prefs.threads||d.workers;$('perfCache').value=d.limit;
+   $('rebuild').disabled=!d.ready;
+ }
+ perf.ontoggle=()=>{if(perf.open)metrics()};
+ for(const n of ['perfThreads','perfCache'])$(n).onchange=async()=>{
+    Object.assign(reader.prefs,{threads:+$('perfThreads').value,cacheMiB:+$('perfCache').value});
+    await api('save',{settings:reader.prefs});await api('purgePages');await metrics();
+    $('perfState').textContent='已保存。线程数在下次打开库时生效。';
+ };
+ for(const key of ['purgePages','rebuild'])$(key).onclick=async()=>{
+   $(key).disabled=true;$('perfState').textContent='正在处理…';
+   try{await api(key);$('perfState').textContent='已完成'}catch(e){$('perfState').textContent=e.message}
+   await metrics();
+ };
+ window.addEventListener('readerVault',()=>{if(perf.open)metrics()});
  let session={}, releaseUrl='';
  const sheet=new CSSStyleSheet();
  document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];

@@ -13,3 +13,7 @@ body[data-private] #vaultName:before{content:'隐私 · ';color:var(--active);fo
 #content>section:not(.embed),#content>pre,#content>table{content-visibility:auto;contain-intrinsic-size:auto 80px}
 #paper:not([data-mode="scroll"]) #content>*{content-visibility:visible}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+#systemOptions select{background:var(--paper);color:var(--ink);padding:4px 8px;border:1px solid var(--edge);border-radius:5px}
+@media screen{
+ #paper[data-mode=scroll]:not(.ty-vertical) #content.long-text>p:not(:has(img)){content-visibility:auto;contain-intrinsic-block-size:auto 62px}
+}

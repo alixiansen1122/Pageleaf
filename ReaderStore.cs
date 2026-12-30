@@ -160,6 +160,7 @@ internal sealed partial class ReaderStore : IDisposable
             throw new InvalidOperationException("请选择独立的笔记库文件夹，不能与页间的数据目录重叠。");
         if(!Directory.Exists(root))throw new DirectoryNotFoundException("找不到这个笔记库，请重新选择文件夹。");
         var v=new Vault(root,IndexDir,Private);
+        if(preferences.Settings["threads"] is JsonValue j&&j.TryGetValue<int>(out var limit))v.Workers=Math.Clamp(limit,1,8);
         bool single=PreviewFile!=null&&Private&&string.Equals(root,Path.GetDirectoryName(PreviewFile),StringComparison.OrdinalIgnoreCase);
         if(single)v.OnlyFile(Path.GetFileName(PreviewFile!));
         bool defer;
@@ -188,7 +189,8 @@ internal sealed partial class ReaderStore : IDisposable
         if(defer){
             indexLifetime=CancellationTokenSource.CreateLinkedTokenSource(ending.Token);
             var ct=indexLifetime.Token;
-            firstIndex=Task.Run(()=>v.Index(ct,n=>{if(!ct.IsCancellationRequested&&n%512==0)send("indexProgress",new{count=n});}),ct);
+            var priority=Path.GetDirectoryName(Notes.LastPath)?.Replace('\\','/');
+            firstIndex=Task.Run(()=>v.Index(ct,n=>{if(!ct.IsCancellationRequested&&n%512==0)send("indexProgress",new{count=n});},priority:priority),ct);
             _ = AfterInitial(v,firstIndex,ct);
         }
         preferences.Recent.RemoveAll(p=>p.Equals(v.Root,StringComparison.OrdinalIgnoreCase));
@@ -371,6 +373,16 @@ internal sealed partial class ReaderStore : IDisposable
                     return found;
                 }
                 return current.Find(q[..Math.Min(512,q.Length)],marked);
+            case "diagnostics":
+                return new {current.LastIndexMs,current.ParsedCount,current.IndexBytes,current.Workers,
+                    count=pages.Count,cache=characters*2,limit=CacheLimit,ready=firstIndex?.IsCompleted??true};
+            case "purgePages":
+                ResetRendered();return true;
+            case "rebuild":
+                if(firstIndex is {IsCompleted:false})throw new IOException("请先等当前索引完成。");
+                current.Index(ending.Token,force:true);UpdateFiles(current);
+                send("vaultUpdated",new{root=current.Root,files=current.Files(),indexing=false,moves=MatchMovedFiles(current)});
+                return true;
             case "refresh":
                 current.Index(ending.Token);
                 UpdateFiles(current);

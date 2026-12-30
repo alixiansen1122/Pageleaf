@@ -21,6 +21,11 @@ public sealed partial class Vault : IDisposable
     private readonly object _indexLock = new();
     private volatile Catalog? _catalog;
     private volatile bool _disposed;
+    private volatile IndexedNote[] searchable=[];
+    public long IndexBytes => _ephemeral || !File.Exists(_database)?0:new FileInfo(_database).Length;
+    public long LastIndexMs {get;private set;}
+    public int ParsedCount {get;private set;}
+    public int Workers {get;set;}=Math.Clamp(Environment.ProcessorCount/2,2,6);
     public string Root => _source.Root;
     internal void OnlyFile(string name)=>_source.SingleFile=name;
 
@@ -152,94 +157,124 @@ public sealed partial class Vault : IDisposable
         return choices.Count == 1 ? choices[0] : null;
     }
 
-    public void Index(CancellationToken token, Action<int>? progress = null)
+    public void Index(CancellationToken token, Action<int>? progress = null,bool force=false,string? priority=null)
     {
         lock (_indexLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             token.ThrowIfCancellationRequested();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
             using var db = Connect(false);
             using (var schema = db.CreateCommand())
             {
                 schema.CommandText = Schema;
                 schema.ExecuteNonQuery();
             }
-            using var tx = db.BeginTransaction();
-            // Upgrade the original local cache once. Never migrate the source folder.
-            using (var migrate = db.CreateCommand())
-            {
-                migrate.Transaction = tx;
-                migrate.CommandText = "SELECT COUNT(*) FROM pragma_table_info('notes') WHERE name='tags'";
-                if (Convert.ToInt32(migrate.ExecuteScalar()) == 0)
-                {
-                    migrate.CommandText = "ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''; DELETE FROM notes;";
+            using(var migrate=db.CreateCommand()){
+                migrate.CommandText="SELECT count(*) FROM pragma_table_info('notes') WHERE name='grams'";
+                if(Convert.ToInt32(migrate.ExecuteScalar())==0){
+                    migrate.CommandText="""
+                        DROP TRIGGER IF EXISTS notes_add; DROP TRIGGER IF EXISTS notes_remove;
+                        DROP TRIGGER IF EXISTS notes_update; DROP TABLE IF EXISTS tri;
+                        DROP TABLE notes; VACUUM;
+                        """+Environment.NewLine+Schema;
                     migrate.ExecuteNonQuery();
                 }
             }
-            var old = LoadMetadata(db, tx, token);
-            var notes = new List<IndexedNote>(old.Count);
-            var images = new List<string>();
-            using var write = db.CreateCommand();
-            write.Transaction = tx;
-            write.CommandText = """
-                INSERT INTO notes(path,title,ticks,size,aliases,targets,body,tags)
-                VALUES($path,$title,$ticks,$size,$aliases,$targets,$body,$tags)
-                ON CONFLICT(path) DO UPDATE SET title=excluded.title,ticks=excluded.ticks,size=excluded.size,
-                    aliases=excluded.aliases,targets=excluded.targets,body=excluded.body,tags=excluded.tags
-                """;
-            foreach (string key in new[] { "$path", "$title", "$aliases", "$targets", "$body", "$tags" })
-                write.Parameters.Add(key, SqliteType.Text);
-            write.Parameters.Add("$ticks", SqliteType.Integer);
-            write.Parameters.Add("$size", SqliteType.Integer);
-            write.Prepare();
-            foreach (var (path, file) in _source.Scan(token))
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                if (VaultFiles.IsImage(path)) { images.Add(path); continue; }
-                try
-                {
-                    long size = file.Length;
-                    if (VaultFiles.IsNote(path) && size > VaultFiles.MaxNote) continue;
-                    long ticks = file.LastWriteTimeUtc.Ticks;
-                    if (old.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Size == size)
-                        notes.Add(cached);
-                    else
-                    {
-                        var (item, body) = Extract(path, ticks, size);
-                        write.Parameters["$path"].Value = path;
-                        write.Parameters["$title"].Value = item.Entry.Title;
-                        write.Parameters["$ticks"].Value = ticks;
-                        write.Parameters["$size"].Value = size;
-                        write.Parameters["$aliases"].Value = string.Join('\n', item.Aliases);
-                        write.Parameters["$targets"].Value = string.Join('\n', item.Targets);
-                        write.Parameters["$tags"].Value = string.Join('\n', item.Tags);
-                        write.Parameters["$body"].Value = body;
-                        write.ExecuteNonQuery();
-                        notes.Add(item);
-                    }
-                    notes[^1].Entry.Created = new DateTimeOffset(file.CreationTimeUtc).ToUnixTimeMilliseconds();
-                    old.Remove(path);
+            var tx=db.BeginTransaction();
+            try{
+                var old = LoadMetadata(db,tx,token);
+                // On a fresh disk cache, persist complete chunks for a restart. Refreshes of an
+                // existing library are atomic, including cancellations and manual rebuilds.
+                bool checkpoint=!_ephemeral&&old.Count==0&&searchable.Length==0;
+                int parsed=0;
+                var notes = new List<IndexedNote>(old.Count);
+                var images = new List<string>();
+                using var write = db.CreateCommand();
+                write.Transaction = tx;
+                write.CommandText = """
+                    INSERT INTO notes(path,title,ticks,size,aliases,targets,body,tags,grams)
+                    VALUES($path,$title,$ticks,$size,$aliases,$targets,$body,$tags,$grams)
+                    ON CONFLICT(path) DO UPDATE SET title=excluded.title,ticks=excluded.ticks,size=excluded.size,
+                        aliases=excluded.aliases,targets=excluded.targets,body=excluded.body,tags=excluded.tags,grams=excluded.grams
+                    """;
+                foreach (string key in new[] { "$path", "$title", "$aliases", "$targets", "$body", "$tags" })
+                    write.Parameters.Add(key, SqliteType.Text);
+                write.Parameters.Add("$ticks", SqliteType.Integer);
+                write.Parameters.Add("$size", SqliteType.Integer);
+                write.Parameters.Add("$grams",SqliteType.Blob);
+                write.Prepare();
+                var pending=new List<(string Path,long Ticks,long Size,long Created)>();
+                foreach(var (path,file) in _source.Scan(token)){
+                    ObjectDisposedException.ThrowIf(_disposed,this);
+                    if(VaultFiles.IsImage(path)){images.Add(path);continue;}
+                    try{
+                        long size=file.Length,ticks=file.LastWriteTimeUtc.Ticks;
+                        if(VaultFiles.IsNote(path)&&size>VaultFiles.MaxNote)continue;
+                        long created=new DateTimeOffset(file.CreationTimeUtc).ToUnixTimeMilliseconds();
+                        if(!force&&old.TryGetValue(path,out var cached)&&cached.Ticks==ticks&&cached.Size==size){
+                            cached.Entry.Created=created;notes.Add(cached);old.Remove(path);
+                        }else pending.Add((path,ticks,size,created));
+                    }catch(Exception ex)when(VaultFiles.Skippable(ex)){}
                 }
-                catch (Exception ex) when (VaultFiles.Skippable(ex)) { continue; }
-                if (notes.Count % 64 == 0) progress?.Invoke(notes.Count);
-            }
-            using var delete = db.CreateCommand();
-            delete.Transaction = tx;
-            delete.CommandText = "DELETE FROM notes WHERE path=$path";
-            var removed = delete.Parameters.Add("$path", SqliteType.Text);
-            foreach (var missing in old.Keys)
-            {
+                if(!string.IsNullOrEmpty(priority))pending=pending.OrderByDescending(f=>f.Path.StartsWith(priority,StringComparison.OrdinalIgnoreCase)).ToList();
+                var options=new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Math.Clamp(Workers,1,8)};
+                // The database writer owns the transaction. Only read and parse in parallel.
+                for(int start=0;start<pending.Count;){
+                    int end=start;long bytes=0;
+                    do{bytes+=pending[end++].Size;}
+                    while(end<pending.Count&&end-start<256&&bytes+pending[end].Size<12*1024*1024);
+                    var batch=new (IndexedNote Item,string Body)?[end-start];
+                    Parallel.For(start,end,options,i=>{
+                        var f=pending[i];
+                        try{
+                            var (item,body)=Extract(f.Path,f.Ticks,f.Size);
+                            item.Entry.Created=f.Created;
+                            batch[i-start]=(item with {Grams=Grams(body)},body);
+                        }catch(Exception ex)when(VaultFiles.Skippable(ex)){}
+                    });
+                    foreach(var result in batch){
+                        token.ThrowIfCancellationRequested();
+                        if(result is not {} record)continue;
+                        var (item,body)=record;
+                        write.Parameters[0].Value=item.Entry.Path;
+                        write.Parameters[1].Value=item.Entry.Title;
+                        write.Parameters[2].Value=string.Join('\n',item.Aliases);
+                        write.Parameters[3].Value=string.Join('\n',item.Targets);
+                        write.Parameters[4].Value=body;
+                        write.Parameters[5].Value=string.Join('\n',item.Tags);
+                        write.Parameters[6].Value=item.Ticks;
+                        write.Parameters[7].Value=item.Size;
+                        write.Parameters[8].Value=item.Grams;
+                        write.ExecuteNonQuery();
+                        old.Remove(item.Entry.Path);notes.Add(item);parsed++;
+                        if(notes.Count%64==0)progress?.Invoke(notes.Count);
+                    }
+                    if(checkpoint&&end/4096!=start/4096&&end<pending.Count){
+                        tx.Commit();tx.Dispose();tx=db.BeginTransaction();write.Transaction=tx;
+                    }
+                    start=end;
+                }
+                using var delete = db.CreateCommand();
+                delete.Transaction = tx;
+                delete.CommandText = "DELETE FROM notes WHERE path=$path";
+                var removed = delete.Parameters.Add("$path", SqliteType.Text);
+                foreach (var missing in old.Keys)
+                {
+                    token.ThrowIfCancellationRequested();
+                    removed.Value = missing;
+                    delete.ExecuteNonQuery();
+                }
+                var next = new Catalog(notes, images, token);
                 token.ThrowIfCancellationRequested();
-                removed.Value = missing;
-                delete.ExecuteNonQuery();
-            }
-            var next = new Catalog(notes, images, token);
-            token.ThrowIfCancellationRequested();
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            tx.Commit();
-            _catalog = next;
-            lock(recentQueries)recentQueries.Clear();
-            progress?.Invoke(notes.Count);
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                tx.Commit();
+                searchable=notes.OrderByDescending(n=>n.Ticks).ThenBy(n=>n.Entry.Path,StringComparer.Ordinal).ToArray();
+                _catalog = next;
+                LastIndexMs=watch.ElapsedMilliseconds;ParsedCount=parsed;
+                lock(recentQueries)recentQueries.Clear();
+                progress?.Invoke(notes.Count);
+            }finally{tx.Dispose();}
         }
     }
 
@@ -248,7 +283,7 @@ public sealed partial class Vault : IDisposable
         var old = new Dictionary<string, IndexedNote>(StringComparer.Ordinal);
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "SELECT path,title,ticks,size,aliases,targets,tags FROM notes";
+        cmd.CommandText = "SELECT path,title,ticks,size,aliases,targets,tags,grams FROM notes";
         using var rows = cmd.ExecuteReader();
         while (rows.Read())
         {
@@ -258,46 +293,63 @@ public sealed partial class Vault : IDisposable
             old.Add(entry.Path, new IndexedNote(entry, ticks, rows.GetInt64(3),
                 rows.GetString(4).Split('\n', StringSplitOptions.RemoveEmptyEntries),
                 rows.GetString(5).Split('\n', StringSplitOptions.RemoveEmptyEntries),
-                rows.GetString(6).Split('\n', StringSplitOptions.RemoveEmptyEntries)));
+                rows.GetString(6).Split('\n', StringSplitOptions.RemoveEmptyEntries)){Grams=(byte[])rows[7]});
         }
         return old;
     }
 
-    public IReadOnlyList<Hit> Search(string query, int limit = 80)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_catalog is null || limit <= 0 || string.IsNullOrWhiteSpace(query)) return [];
-        string q = query.Trim();
-        if (q.Contains('\0')) return [];
-        bool useFts = q.EnumerateRunes().Take(3).Count() == 3;
-        using var db = Connect(true);
-        using var cmd = db.CreateCommand();
-        // A trigram index cannot represent single characters or two-character Chinese words.
-        // INSTR also treats punctuation such as % and _ literally, like the quoted FTS phrase.
-        string source = useFts ? "notes n JOIN tri ON tri.rowid=n.id" : "notes n";
-        string condition = useFts ? "tri MATCH $phrase" :
-            "instr(lower(n.title),lower($q)) OR instr(lower(n.path),lower($q)) OR instr(lower(n.aliases),lower($q)) OR instr(lower(n.body),lower($q))";
-        string rank = useFts ? "tri.rank," : "";
-        cmd.CommandText = $"""
-            SELECT n.path, n.title, substr(n.body, max(1, instr(lower(n.body), lower($q))-36), 120)
-            FROM {source} WHERE {condition}
-            ORDER BY CASE WHEN n.title=$q COLLATE NOCASE THEN 0
-                          WHEN instr(lower(n.title),lower($q)) THEN 1
-                          WHEN instr(lower(n.aliases),lower($q)) THEN 2 ELSE 3 END,
-                     {rank} n.ticks DESC, n.path
-            LIMIT $limit
-            """;
-        cmd.Parameters.AddWithValue("$q", q);
-        cmd.Parameters.AddWithValue("$limit", limit);
-        if (useFts) cmd.Parameters.AddWithValue("$phrase", "\"" + q.Replace("\"", "\"\"") + "\"");
-        using var rows = cmd.ExecuteReader();
-        var results = new List<Hit>();
-        while (rows.Read())
-        {
-            string preview = rows.GetString(2).Replace('\r', ' ').Replace('\n', ' ').Trim();
-            results.Add(new Hit(rows.GetString(0), rows.GetString(1), preview));
+    // A compact two-character filter rules out misses. Every candidate is checked against the text.
+    private static int Bucket(char a,char b)=> (int)(((uint)char.ToUpperInvariant(a)*2654435761u+
+        (uint)char.ToUpperInvariant(b)*2246822519u)>>20);
+    private static byte[] Grams(string text){
+        if(text.Length<2)return [];
+        var bits=new byte[512];
+        for(int i=1;i<text.Length;i++){
+            int k=Bucket(text[i-1],text[i]);bits[k>>3]|=(byte)(1<<(k&7));
         }
-        return results;
+        return bits;
+    }
+    public IReadOnlyList<Hit> Search(string query,int limit=80)
+    {
+        ObjectDisposedException.ThrowIf(_disposed,this);
+        if(string.IsNullOrWhiteSpace(query))return [];
+        string q=query.Trim();
+        if(limit<1||q.Length==0||q.Contains('\0'))return [];
+        var keys=new List<int>();
+        for(int i=1;i<Math.Min(q.Length,40);i++)
+            if(!char.IsSurrogate(q[i-1])&&!char.IsSurrogate(q[i]))keys.Add(Bucket(q[i-1],q[i]));
+        var notes=searchable;
+        using var db=Connect(true);
+        using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT body FROM notes WHERE path=$p";
+        var p=cmd.Parameters.Add("$p",SqliteType.Text);cmd.Prepare();
+        var hits=new List<Hit>();const StringComparison cmp=StringComparison.OrdinalIgnoreCase;
+        for(int priority=0;priority<4;priority++){
+            foreach(var n in notes){
+                string path=n.Entry.Path,title=n.Entry.Title;
+                int rank=title.Equals(q,cmp)?0:title.Contains(q,cmp)?1:2;
+                if(priority>=2&&rank==2){
+                    rank=3;
+                    foreach(var alias in n.Aliases)if(alias.Contains(q,cmp)){rank=2;break;}
+                }
+                if(rank!=priority)continue;
+                bool match=rank<3||path.Contains(q,cmp);
+                if(!match&&keys.Count>0){
+                    if(n.Grams.Length==0)continue;
+                    bool miss=false;
+                    foreach(int k in keys)if((n.Grams[k>>3]&(1<<(k&7)))==0){miss=true;break;}
+                    if(miss)continue;
+                }
+                p.Value=path;
+                if(cmd.ExecuteScalar() is not string body)continue;
+                int at=body.IndexOf(q,cmp);
+                if(!match&&at<0)continue;
+                int start=Math.Max(0,at-36);
+                hits.Add(new(path,title,body[start..Math.Min(body.Length,start+120)].Replace('\r',' ').Replace('\n',' ').Trim()));
+                if(hits.Count>=limit)return hits;
+            }
+        }
+        return hits;
     }
 
     internal IEnumerable<(string Path, string Title, long Ticks, long Size, string Tags, string Excerpt)> QueryRows(bool tasks)
@@ -329,20 +381,7 @@ public sealed partial class Vault : IDisposable
         CREATE TABLE IF NOT EXISTS notes(
             id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
             ticks INTEGER NOT NULL, size INTEGER NOT NULL, aliases TEXT NOT NULL,
-            targets TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL
+            targets TEXT NOT NULL, body TEXT NOT NULL, tags TEXT NOT NULL, grams BLOB NOT NULL
         );
-        CREATE VIRTUAL TABLE IF NOT EXISTS tri USING fts5(
-            title, path, aliases, body, content='notes', content_rowid='id', tokenize='trigram'
-        );
-        CREATE TRIGGER IF NOT EXISTS notes_add AFTER INSERT ON notes BEGIN
-            INSERT INTO tri(rowid,title,path,aliases,body) VALUES(new.id,new.title,new.path,new.aliases,new.body);
-        END;
-        CREATE TRIGGER IF NOT EXISTS notes_remove AFTER DELETE ON notes BEGIN
-            INSERT INTO tri(tri,rowid,title,path,aliases,body) VALUES('delete',old.id,old.title,old.path,old.aliases,old.body);
-        END;
-        CREATE TRIGGER IF NOT EXISTS notes_update AFTER UPDATE ON notes BEGIN
-            INSERT INTO tri(tri,rowid,title,path,aliases,body) VALUES('delete',old.id,old.title,old.path,old.aliases,old.body);
-            INSERT INTO tri(rowid,title,path,aliases,body) VALUES(new.id,new.title,new.path,new.aliases,new.body);
-        END;
         """;
 }

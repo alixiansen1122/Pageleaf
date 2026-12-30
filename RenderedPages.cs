@@ -9,7 +9,8 @@ internal sealed partial class ReaderStore
     private readonly Dictionary<string,(string Html,LinkedListNode<string> Node)> rendered=new();
     private readonly LinkedList<string> recency=new();
     private int characters;
-    private const int MaxCharacters=12*1024*1024;
+    private int CacheLimit=>preferences.Settings["cacheMiB"] is System.Text.Json.Nodes.JsonValue v&&v.TryGetValue<int>(out var n)?Math.Clamp(n,0,96):24;
+    private int MaxCharacters=>CacheLimit*512*1024;
 
     private void ResetRendered()
     {

@@ -210,6 +210,7 @@
   const rangeFields=all('[data-option]');
   function usePrefs(raw={}) {
     prefs={...defaults};
+    for(const key of ['threads','cacheMiB'])if(Number.isInteger(raw[key]))prefs[key]=raw[key];
     prefs.toolbar=controls.validate(raw.toolbar);
     prefs.print=window.printStyle.clean(raw.print);
     prefs.editions=raw.editions||{};
@@ -642,6 +643,7 @@
     $('empty').hidden=true;article.hidden=false;
     // Only the host's allowlisted Markdown output is rendered as HTML.
     article.innerHTML=note.html;
+    article.classList.toggle('long-text',article.childElementCount>350);
     const first=[...article.children].find(n=>!n.matches('.frontmatter'));
     if(first?.tagName!=='H1'||normalize(first.textContent)!==normalize(note.title))
       article.prepend(el('h1','note-title',note.title));

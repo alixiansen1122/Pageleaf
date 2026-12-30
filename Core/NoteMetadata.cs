@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Pageleaf.Core;
 
-internal sealed record IndexedNote(Entry Entry, long Ticks, long Size, string[] Aliases, string[] Targets, string[] Tags);
+internal sealed record IndexedNote(Entry Entry, long Ticks, long Size, string[] Aliases, string[] Targets, string[] Tags){internal byte[] Grams {get;init;}=[];}
 
 // Light extraction for the index. The full Markdown renderer is never needed while scanning.
 internal static partial class NoteMetadata

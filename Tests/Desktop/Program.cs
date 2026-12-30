@@ -422,6 +422,10 @@ class DesktopTest
         await Until("$t('#backlinks').children.length>=3 && $t('#outline').children.length>1","backlinks and outline");
         await TabsAndWindows();
         await Shot("reader");
+        await Js("api('diagnostics').then(d=>window.perf=d)");
+        await Until("window.perf?.count>0 && perf.workers>=1 && perf.ready","library diagnostics");
+        await Js("api('rebuild').then(()=>window.refreshed=true)");
+        await Until("window.refreshed && reader.current?.title==='夏季大三角'","full index rebuild");
         await Editions();
         await Click("#deskToggle");
         await Until("$t('#deskPicker[open] .desk-grid').children.length===6","six workspace layouts");
