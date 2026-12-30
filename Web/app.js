@@ -213,8 +213,9 @@
     for(const key of ['threads','cacheMiB'])if(Number.isInteger(raw[key]))prefs[key]=raw[key];
     prefs.toolbar=controls.validate(raw.toolbar);
     prefs.print=window.printStyle.clean(raw.print);
-    for(const k of ['flow','keymap','shell'])prefs[k]=raw[k]||{};
+    for(const k of ['flow','keymap','shell','surfaces'])prefs[k]=raw[k]||{};
     prefs.editions=raw.editions||{};
+    prefs.swatches=Array.isArray(raw.swatches)?raw.swatches:[];
     prefs.style=raw.style||'classic';prefs.pack=raw.pack||null;
     for(const side of ['leftWidth','rightWidth'])if(Number.isFinite(raw[side])&&raw[side])prefs[side]=bounded(raw[side],186,440);
     for(const k of ['resume','preview','left','right','quietTools','reduceMotion','restoreTabs'])if(typeof raw[k]==='boolean')prefs[k]=raw[k];
@@ -258,7 +259,7 @@
     $('resume').checked=prefs.resume;$('previewToggle').checked=prefs.preview;
     window.printStyle.apply(prefs.print);
     if(current)pager.sync();
-    pager.updateAuto();studio.apply();desktop.sync();controls.update();flow.apply();
+    pager.updateAuto();studio.apply();paperColor.apply(prefs);desktop.sync();controls.update();flow.apply();
   }
   function updateStyle(values,slow=false) {
     const fraction=progress();
@@ -275,11 +276,12 @@
   for(const group of all('[data-pref]'))group.addEventListener('click',e=>{
     const btn=e.target.closest('button[data-value]');if(!btn)return;
     const key=group.dataset.pref;
+    if(key==='theme')prefs.surfaces={};
     updateStyle({[key]:typeof defaults[key]==='number'?+btn.dataset.value:btn.dataset.value});
   });
   const changeSize=delta=>updateStyle({size:bounded(prefs.size+delta,12,42)});
   on('smaller',()=>changeSize(-1));on('larger',()=>changeSize(1));
-  on('resetStyle',()=>updateStyle({...styleDefaults,print:window.printStyle.clean()}));
+  on('resetStyle',()=>updateStyle({...styleDefaults,surfaces:{},print:window.printStyle.clean()}));
   $('resume').onchange=e=>updateStyle({resume:e.target.checked});
   $('previewToggle').onchange=e=>updateStyle({preview:e.target.checked});
   function hideStyle(){$('stylePanel').hidden=true;$('appearance').setAttribute('aria-expanded','false')}

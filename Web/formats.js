@@ -156,8 +156,8 @@
       outline();
     }
     bar.append(layout,trim,pin,nav);outline();
-    const tools=window.papers.attach({box,bar,view,doc,show,data,now:()=>current});
     box.replaceChildren(bar,view);loadToc().catch(()=>{});
+    const tools=window.papers.attach({box,bar,view,doc,show,data,now:()=>current});
     const cache=new Map();
     async function textFor(n,page){
       if(cache.has(n))return cache.get(n);

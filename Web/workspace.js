@@ -186,6 +186,7 @@ window.desks=(()=>{
     for(const node of descriptions.keys())node.remove();
     descriptions.clear();
     if(reader.current)panels.forEach(mount);
+    window.paperColor?.apply();
     $('deskToggle').setAttribute('aria-pressed',active);
     fit();
   }

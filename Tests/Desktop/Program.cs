@@ -433,6 +433,15 @@ class DesktopTest
         await Until("window.refreshed && reader.current?.title==='夏季大三角'","full index rebuild");
         await Js("flow.open()");await Click("#flow-ring");await Click("#flowPanel .primary");
         await Until("$t('#readingProgress').classList.contains('ring')","focus options");
+        await Js("paperColor.open();typeTest('#paperHex','#1C2442')");
+        await Until("getComputedStyle($t('#paper')).backgroundColor==='rgb(28, 36, 66)'","custom background live preview");
+        await Click("#paperColors .primary");
+        await Until("reader.prefs.surfaces.paper==='#1C2442' && !$t('#paperColors')","commit custom background");
+        await Js("paperColor.open();typeTest('#paperHex','#F2DEC2')");
+        await Shot("color");
+        await Click("#paperColors header button");
+        await Until("!$t('#paperColors') && getComputedStyle($t('#paper')).backgroundColor==='rgb(28, 36, 66)'","cancel background preview");
+        await Click("#resetStyle");
         await Editions();
         await Click("#deskToggle");
         await Until("$t('#deskPicker[open] .desk-grid').children.length===6","six workspace layouts");
