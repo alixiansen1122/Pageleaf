@@ -17,7 +17,10 @@ internal sealed class VaultFiles
         ".pdf" or ".mp3" or ".mp4" or ".m4a" or ".wav" or ".ogg" or ".webm" or ".flac";
     internal static bool IsDocument(string path) => IsNote(path) || IsMedia(path) ||
         Path.GetExtension(path).ToLowerInvariant() is ".canvas" or ".excalidraw" or ".base" or ".epub"
-            or ".docx" or ".csv" or ".tsv" or ".xlsx" or ".mmd" or ".mermaid";
+            or ".docx" or ".csv" or ".tsv" or ".xlsx" or ".mmd" or ".mermaid"
+            or ".txt" or ".json" or ".xml" or ".yaml" or ".yml" or ".opml" or ".fb2" or ".tex" or ".svg"
+            or ".html" or ".htm" or ".ipynb" or ".bib" or ".ris" or ".mm" or ".drawio" or ".puml"
+            or ".pptx" or ".odt" or ".zip" or ".cbz" or ".xmind";
     internal static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
     internal static bool IsNote(string path) => path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
     internal static bool Skippable(Exception e) => e is IOException or UnauthorizedAccessException or DecoderFallbackException;
@@ -97,7 +100,7 @@ internal sealed class VaultFiles
         if(SingleFile is string name){
             if(Path.GetFileName(name)!=name||!IsDocument(name))yield break;
             var file=new FileInfo(Path.Combine(Root,name));
-            if(file.Exists&&(file.Attributes&Excluded)==0)
+            if(file.Exists&&!file.Name.StartsWith('.')&&(file.Attributes&Excluded)==0)
                 yield return (name,file);
             yield break;
         }
@@ -161,7 +164,7 @@ internal sealed class VaultFiles
     {
         if (!IsDocument(path) || IsMedia(path) || IsNote(path))
             throw new UnauthorizedAccessException("不支持此文档类型。");
-        long max = Path.GetExtension(path).ToLowerInvariant() is ".docx" or ".epub" or ".xlsx"
+        long max = Path.GetExtension(path).ToLowerInvariant() is ".docx" or ".epub" or ".xlsx" or ".pptx" or ".odt" or ".zip" or ".cbz" or ".xmind"
             ? 256L * 1024 * 1024 : MaxNote;
         return Open(path, max);
     }

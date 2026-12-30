@@ -1,0 +1,11 @@
+{
+  "format": "pageleaf-pack-1",
+  "name": "茶白",
+  "colors": {"accent":"#8e4c2d","paper":"#fcfaf4","ink":"#382f25","body":"#504437","rail":"#f1ede4"},
+  "commands": [
+    {"label":"最近一周的笔记","type":"search","value":"modified:7d type:md"},
+    {"label":"有划线的文章","type":"search","value":"has:highlight"},
+    {"label":"进入夜蓝","type":"theme","value":"midnight"},
+    {"label":"跳到示例星图","type":"open","value":"夏季大三角.md"}
+  ]
+}

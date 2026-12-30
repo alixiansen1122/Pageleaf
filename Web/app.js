@@ -97,6 +97,7 @@
     afterMeasure:()=>{applyRestore();scheduleReading()}
   };
   const shelf=window.createShelf(ui),pager=window.createReading(ui),stack=window.createStack(ui);
+  const studio=window.createStudio(ui);
 
   const desktop=window.desktop=window.createDesktop(ui,{
     loading:()=>loading,file:path=>files.get(path),
@@ -144,6 +145,7 @@
     btn.setAttribute('aria-expanded','true');menu.hidden=false;
     const shelfMenu=id==='libraryMenu';
     for(const cmd of all('[data-command]',menu)){
+      if(cmd.id==='customActions')continue;
       cmd.hidden=shelfMenu&&['stack','style','local'].includes(cmd.dataset.command);
     }
     menu.style.right=Math.max(10,innerWidth-r.right)+'px';
@@ -154,6 +156,8 @@
     if(cmd==='bind')window.library.bind(shelf.directory());
     else if(cmd==='atlas')window.atlas().catch(report);
     else if(cmd==='records')window.records();
+    else if(cmd==='studio')studio.studio();
+    else if(cmd==='commands')studio.commands();
     else if(cmd==='global'||cmd==='local')window.graph.open(cmd);
     else if(['notes','stats','review'].includes(cmd))window.study.open(cmd);
     else if(cmd==='leave')closeVault();
@@ -190,6 +194,7 @@
   const rangeFields=all('[data-option]');
   function usePrefs(raw={}) {
     prefs={...defaults};
+    prefs.style=raw.style||'classic';prefs.pack=raw.pack||null;
     for(const side of ['leftWidth','rightWidth'])if(Number.isFinite(raw[side])&&raw[side])prefs[side]=bounded(raw[side],186,440);
     for(const k of ['resume','preview','left','right','quietTools','reduceMotion','restoreTabs'])if(typeof raw[k]==='boolean')prefs[k]=raw[k];
     for(const k of ['theme','font','layout','turn']) {
@@ -231,7 +236,7 @@
     }
     $('resume').checked=prefs.resume;$('previewToggle').checked=prefs.preview;
     if(current)pager.sync();
-    pager.updateAuto();desktop.sync();
+    pager.updateAuto();studio.apply();desktop.sync();
   }
   function updateStyle(values,slow=false) {
     const fraction=progress();

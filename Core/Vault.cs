@@ -119,7 +119,7 @@ public sealed partial class Vault : IDisposable
         var entry = Basic(path, ticks, size);
         // Index text-based documents without decoding entire binaries or opening archives.
         if (size > 2_000_000 || Path.GetExtension(path).ToLowerInvariant() is not
-            (".canvas" or ".base" or ".mmd" or ".mermaid" or ".csv" or ".tsv")) return (entry, "");
+            (".canvas" or ".base" or ".mmd" or ".mermaid" or ".csv" or ".tsv" or ".txt" or ".json" or ".xml" or ".yaml" or ".yml" or ".tex" or ".bib" or ".ris" or ".opml" or ".puml")) return (entry, "");
         try
         {
             using var reader = new StreamReader(_source.OpenDocument(path));

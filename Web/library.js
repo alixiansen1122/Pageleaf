@@ -3,6 +3,9 @@ window.library=(()=>{
   const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n};
   const button=(text,fn,cls='')=>{const b=el('button',text,cls);b.onclick=fn;return b};
   function panel(id,title){
+    // The native close event is queued, so a rapidly reopened panel may still have its old id.
+    const previous=document.getElementById(id);
+    if(previous instanceof HTMLDialogElement&&!previous.open)previous.remove();
     const dlg=el('dialog',null,'leaf-panel');dlg.id=id;
     const head=el('header'),body=el('div',null,'leaf-body'),aside=el('aside'),main=el('main'),foot=el('footer');
     const out=el('output'),close=button('关闭',()=>dlg.close());
@@ -25,14 +28,15 @@ window.library=(()=>{
     const book=el('div',null,'leaf-volume'),select=el('select');
     select.setAttribute('aria-label','章节顺序');
     for(const [id,name] of [['manual','上次编排'],['path','目录与编号'],['order','YAML 顺序'],['moc','当前笔记双链']])select.add(new Option(name,id));
-    const key='book:'+dir,plan=v.shelf?.[key]||{};
+    const key='book:'+dir;let plan=v.shelf?.[key]||{};
     if(plan.title)title.value=plan.title;
     const map=new Map(all.map(f=>[f.path,f])),limit=400;
     let chapters=[],generation=0,ready=false,words=0;
     main.append(book);dlg.showModal();
     function remember(){
       if(!dlg.open||v!==reader.vault)return;
-      v.shelf={...v.shelf,[key]:{title:title.value,paths:chapters.map(c=>c.path)}};
+      plan={title:title.value,paths:chapters.map(c=>c.path)};
+      v.shelf={...v.shelf,[key]:plan};
       reader.save({shelf:v.shelf});
     }
     function draw(){
@@ -53,7 +57,8 @@ window.library=(()=>{
           chapters.splice(i,1);words-=c.length;draw();remember();
         }));
         aside.append(row);
-        c.node.firstChild.textContent='第 '+(i+1)+' 章　/　'+c.name;
+        const heading=c.body.firstElementChild?.textContent.trim();
+        c.node.firstChild.textContent='第 '+(i+1)+' 章'+(heading===c.name?'':'　/　'+c.name);
         book.append(c.node);
       });
       book.append(el('div','终','leaf-cover'));
@@ -89,6 +94,7 @@ window.library=(()=>{
           if(body.firstElementChild?.tagName!=='H1')body.prepend(el('h1',note.title));
           body.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
           const raw=body.cloneNode(true);
+          if(raw.firstElementChild?.tagName==='H1' && raw.firstElementChild.textContent.trim()===note.title)raw.firstElementChild.remove();
           raw.querySelectorAll('p,h1,h2,h3,h4,li,br,tr').forEach(n=>n.after('\n'));
           const text=raw.textContent.trim();
           words+=text.length;
@@ -108,7 +114,7 @@ window.library=(()=>{
     async function output(ext){
       if(!ready)return;
       const params={title:title.value||'未命名',ext};
-      if(ext==='epub')params.chapters=chapters.map(c=>({name:c.name,text:c.text.replace(c.name,'').trim()}));
+      if(ext==='epub')params.chapters=chapters.map(c=>({name:c.name,text:c.text}));
       if(ext==='html'){
         const copy=book.cloneNode(true);
         for(const img of copy.querySelectorAll('img')){

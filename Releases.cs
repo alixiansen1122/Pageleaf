@@ -25,7 +25,7 @@ internal static class Releases
     static async Task<Manifest> Latest()
     {
         using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(22),MaxResponseContentBufferSize=65536};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pageleaf/1.6");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pageleaf/2.3");
         try{
             var data=await client.GetByteArrayAsync(Repo+"latest/download/manifest.json");
             var signature=await client.GetByteArrayAsync(Repo+"latest/download/manifest.sig");

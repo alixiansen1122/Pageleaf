@@ -55,6 +55,40 @@ try
         Check(vault.Search("双星").Count>0 && !Directory.Exists(cache),"no disk cache in memory mode");
     }
     using(var vault=new Vault(root,cache)){vault.Index(default);vault.Index(default);Check(vault.Search("双星").Count>0,"persistent index");}
+    var more=Path.Combine(scratch.FullName,"Documents");Directory.CreateDirectory(more);
+    void Text(string name,string text)=>File.WriteAllText(Path.Combine(more,name),text);
+    Text("notes.txt","第一章 夜观\n星空散步");
+    Text("book.fb2","<FictionBook><body><section><title><p>第一章</p></title><p>冬至</p></section></body></FictionBook>");
+    Text("site.html","<p style='color:red' onclick='bad()'>浅水湾</p><script>alert(1)</script><img src='https://example.invalid/a'/>");
+    Text("data.json","{\"title\":\"海风\"}");
+    Text("graph.svg","<svg xmlns='http://www.w3.org/2000/svg'><script>1</script><circle r='4' onclick='bad()'/></svg>");
+    Text("outline.opml","<opml><body><outline text='水星' /></body></opml>");
+    Text("code.ipynb","{\"cells\":[{\"cell_type\":\"code\",\"source\":[\"print(1)\"]}]}");
+    void Zip(string name,string entry,string text){
+        using var archive=System.IO.Compression.ZipFile.Open(Path.Combine(more,name),System.IO.Compression.ZipArchiveMode.Create);
+        using var writer=new StreamWriter(archive.CreateEntry(entry).Open());writer.Write(text);
+    }
+    Zip("draw.xmind","content.json","[{\"rootTopic\":{\"title\":\"林间\"}}]");
+    Zip("one.zip","../outside.txt","蓝色星球");
+    Zip("office.odt","content.xml","<body><p>段落摘录</p></body>");
+    Zip("slide.pptx","ppt/slides/slide1.xml","<sld><p><t>星团</t></p></sld>");
+    using(var extra=new Vault(more,cache,true)){
+        extra.Index(default);
+        Check(extra.Files().Count==11,"additional formats scanned");
+        var renderer=new PageRenderer(extra);
+        foreach(var (file,expected) in new[]{("draw.xmind","林间"),("one.zip","蓝色星球"),("slide.pptx","星团"),("office.odt","段落摘录"),("code.ipynb","print(1)"),("outline.opml","水星"),("graph.svg","circle"),("data.json","海风"),("site.html","浅水湾"),("book.fb2","冬至"),("notes.txt","星空散步")})
+            Check(renderer.Render(file).Contains(expected),"read "+file);
+        Check(!File.Exists(Path.Combine(scratch.FullName,"outside.txt")),"archive stays in memory");
+        foreach(var name in new[]{"site.html","graph.svg"}){
+            var html=renderer.Render(name);
+            Check(!html.Contains("onclick")&&!html.Contains("script")&&!html.Contains("example.invalid"),"inert "+name);
+        }
+        Check(extra.Find("file:notes AND type:txt",new HashSet<string>()).Count==1,"field query");
+        Check(extra.Find("type:opml OR type:xmind",new HashSet<string>()).Count==2,"OR query");
+        Check(extra.Find("re:星空.*步",new HashSet<string>()).Count==1,"regex query");
+        Check(extra.Find("type:txt NOT 星空",new HashSet<string>()).Count==0,"NOT query");
+        Check(extra.Find("has:highlight",new HashSet<string>{"book.fb2"}).Single().Path=="book.fb2","highlight query");
+    }
     Console.WriteLine("Formats regression: "+count+" passed.");
 }
 finally

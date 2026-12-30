@@ -46,6 +46,7 @@ internal static class AttachmentRenderer
         {
             using var file = vault.OpenDocument(path);
             if (ext is ".xlsx" or ".docx" or ".epub") return PackagedDocument.Render(file, ext);
+            if (ext is ".pptx" or ".odt" or ".zip" or ".cbz" or ".xmind")return AdditionalFormats.Archive(file,ext);
             if (ext is ".csv" or ".tsv") return SheetPreview.Csv(file, ext == ".tsv");
             using var reader = new StreamReader(file);
             string text = reader.ReadToEnd();
@@ -55,11 +56,11 @@ internal static class AttachmentRenderer
                 ".mmd" or ".mermaid" => Box("mermaid", text),
                 ".canvas" => Canvas(vault, path, text),
                 ".excalidraw" => Drawing(text) ?? Box("excalidraw", new { source = text, compressed = false }),
-                _ => Warning("暂不支持此文件。")
+                _ => AdditionalFormats.Text(ext,text)
             };
         }
         catch (Exception e) when (e is InvalidDataException or IOException or JsonException or System.Xml.XmlException
-                                  or UnauthorizedAccessException or FormatException or ArgumentException or OverflowException)
+                                  or UnauthorizedAccessException or FormatException or ArgumentException or OverflowException or InvalidOperationException or NotSupportedException)
         {
             return Warning("无法打开此文档。请检查格式、文件大小或访问权限。 " + e.Message);
         }

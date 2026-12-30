@@ -1,6 +1,31 @@
-# 1.5.0 测试记录
+# 测试记录
 
-## 回归测试
+## 2.3.0 回归测试
+
+| 环境与项目 | 结果 |
+| --- | --- |
+| Windows x64、.NET 10、Release | 桌面应用及集成测试构建通过，0 个警告、0 个错误 |
+| [索引与只读](../Tests/Core/README.md) | 严格模式 60 项通过，0 项跳过。监测 19 个路径，无变动事件，另用哨兵文件验证监视器工作正常 |
+| [Markdown](../Tests/Render/README.md) | 34 项通过 |
+| [文档与数据视图](../Tests/Formats/README.md) | 66 项通过，含扩展格式与不安全内容过滤 |
+| [桌面集成](../Tests/Desktop/README.md) | 通过。覆盖标签与独立窗口、书架、三列双链、图谱、摘录复习、阅读档案合并、拼音与字段查询、外观切换、单文件预览隔离和 PDF 文字批注回跳等 |
+| 成书 | 检查 HTML 正文、EPUB 目录与 XML 结构。通过 WebView2 打印 PDF 并用 PDF.js 读回封面、四章和尾页 |
+
+本次一万篇合成笔记测试中，首次索引用时 9.656 秒，热扫描用时 194 毫秒。五个样例查询耗时 1 至 110 毫秒。测试在本机临时目录进行，未计入 WebView2 渲染时间。硬件、磁盘状态、文件内容和安全软件均可能影响结果。桌面测试使用内置库和临时样例，导出与备份合并测试替代了系统文件选择对话框。
+
+## 复现步骤
+
+桌面测试的第二个参数为 Formats 生成的样例目录。请将两个输出目录放在源码与个人笔记之外。
+
+~~~powershell
+dotnet run --project Tests/Core -c Release -- --strict
+dotnet run --project Tests/Render -c Release
+dotnet run --project Tests/Formats -c Release -- --fixtures ..\sample-vault
+dotnet run --project Tests/Desktop -c Release -- ..\desktop-check ..\sample-vault
+dotnet run --project Tests/Core -c Release -- --large
+~~~
+
+## 1.5.0 历史回归记录
 
 | 环境与项目 | 结果 |
 | --- | --- |
@@ -11,17 +36,7 @@
 | [桌面集成](../Tests/Desktop/README.md) | WPF 与 WebView2 真实窗口通过。覆盖三种书架、两种分页、双链叠放、图谱路径、摘录、复习、隐私模式、外部刷新及 11 个格式样例 |
 | 十万篇基准 | 20 项通过。仅测索引核心 |
 
-桌面测试可选第二个参数为 Formats 生成的样例目录。请将两个输出目录放在源码与个人笔记之外。
-
-~~~powershell
-dotnet run --project Tests/Core -c Release -- --strict
-dotnet run --project Tests/Render -c Release
-dotnet run --project Tests/Formats -c Release -- --fixtures ..\sample-vault
-dotnet run --project Tests/Desktop -c Release -- ..\desktop-check ..\sample-vault
-dotnet run --project Tests/Core -c Release -- --large
-~~~
-
-## 十万篇中文笔记
+## 1.5.0 十万篇中文笔记基准
 
 使用独立临时目录生成 100 个文件夹，每篇包含约 800 个汉字、3 个链接和 1 个标签。样例合计 257,412,025 字节。下列数据是一次开发机实测，磁盘性能、缓存、杀毒软件和文本分布都可能影响结果。
 

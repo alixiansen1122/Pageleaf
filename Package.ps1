@@ -3,7 +3,7 @@ param(
     [string]$DotNet = "dotnet.exe",
     [string]$Iscc = "ISCC.exe",
     [string]$WebViewInstaller = (Join-Path $PSScriptRoot '../tmp/pageleaf-next/WebView2-x64.exe'),
-    [string]$Output = (Join-Path $PSScriptRoot '../outputs/Pageleaf-1.6'),
+    [string]$Output = (Join-Path $PSScriptRoot '../outputs/Pageleaf-2.3'),
     [switch]$Offline,
     [switch]$SkipPublish
 )
@@ -30,7 +30,7 @@ if ($cert.Status -ne 'Valid' -or $cert.SignerCertificate.Subject -notlike '*Micr
 }
 & $Iscc /Qp "/DPayload=$payload" "/DDestination=$Output" "/DRuntimeFile=$WebViewInstaller" (Join-Path $PSScriptRoot 'Pageleaf.iss')
 if($LASTEXITCODE -ne 0){throw 'Setup compilation failed'}
-$zip=Join-Path $Output 'Pageleaf-1.6.0-win-x64.zip'
+$zip=Join-Path $Output 'Pageleaf-2.3.0-win-x64.zip'
 $stream=[IO.File]::Open($zip,[IO.FileMode]::Create)
 try {
     $archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)
@@ -42,6 +42,6 @@ try {
         [void]$archive.CreateEntry('Pageleaf/portable.flag')
     } finally { $archive.Dispose() }
 } finally { $stream.Dispose() }
-Get-FileHash -LiteralPath $zip,(Join-Path $Output 'Pageleaf-1.6.0-win-x64-Setup.exe') -Algorithm SHA256 |
+Get-FileHash -LiteralPath $zip,(Join-Path $Output 'Pageleaf-2.3.0-win-x64-Setup.exe') -Algorithm SHA256 |
     ForEach-Object { $_.Hash + '  ' + [IO.Path]::GetFileName($_.Path) } |
     Set-Content -LiteralPath (Join-Path $Output 'SHA256SUMS.txt') -Encoding ascii

@@ -130,7 +130,11 @@ public sealed partial class ReaderWindow
                 var anchor=ReaderStore.Param(data,"anchor");
                 double? ratio=data.TryGetProperty("ratio",out var value)&&value.ValueKind==JsonValueKind.Number
                     &&value.TryGetDouble(out var n)&&double.IsFinite(n)?Math.Clamp(n,0,1):null;
-                NewWindow(Store.ActiveRoot,path,anchor,ratio);
+                if(Store.PreviewFile is string preview && Store.PrivateActive &&
+                    string.Equals(Store.ActiveRoot,Path.GetDirectoryName(preview),StringComparison.OrdinalIgnoreCase)){
+                    if(path.Length>0)OpenPreview(preview);
+                    else NewWindow(null);
+                }else NewWindow(Store.ActiveRoot,path,anchor,ratio);
                 break;
         }
         return WindowInfo();

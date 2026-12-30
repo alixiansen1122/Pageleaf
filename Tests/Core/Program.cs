@@ -103,7 +103,8 @@ internal static class Program
             using (var v = new Vault(root, cache))
             {
                 v.Index(default);
-                Assert(v.Files().Count == 7, "only visible Markdown files");
+                Assert(v.Files().Count == 8 && v.Files().Count(f=>f.Path.EndsWith(".md",StringComparison.OrdinalIgnoreCase))==7, "seven visible Markdown notes and one vector document");
+                Assert(v.Resolve("首页.md","资料/图像.svg")=="资料/图像.svg","SVG links use the sanitized document viewer");
                 Assert(v.Resolve("首页.md", "组合") == "资料/宽基指数.md", "alias");
                 Assert(v.Resolve("首页.md", "指数基金") == "资料/宽基指数.md", "quoted alias");
                 Assert(v.Resolve("首页.md", "示例目录") == "资料/指数目录.md", "multiline alias");
@@ -113,7 +114,7 @@ internal static class Program
                 Assert(v.Resolve("汇总/目录.MD", "待定") == "汇总/待定.MD", "same folder wins");
                 Assert(v.Resolve("首页.md", "示例图.png") == "资料/示例图.png", "image");
                 foreach (var target in new[] { "../../资料/宽基指数.md", "%2e%2e%2f资料%2f宽基指数.md",
-                    "https://external/资料/宽基指数.md", "资料/图像.svg" })
+                    "https://external/资料/宽基指数.md", "../外部/图像.svg" })
                     Assert(v.Resolve("首页.md", target) == null, "unsafe target " + target);
                 Assert(v.Read("资料/宽基指数.md").Contains("估值"), "read");
                 Assert(v.Asset("资料/示例图.png").Length > 0, "image bytes");
@@ -149,7 +150,7 @@ internal static class Program
         Assert(vault.Search("非原名").Count == 1, "new filename");
         File.Delete(Path.Combine(root, "汇总/非原名.md"));
         vault.Index(default);
-        Assert(vault.Files().Count == 6 && vault.Search("非原名").Count == 0, "delete");
+        Assert(vault.Files().Count == 7 && vault.Search("非原名").Count == 0, "delete");
 
         for (int i = 0; i < 90; i++) Write(root, $"取消/{i}.md", "取消刷新");
         using var cts = new CancellationTokenSource();
@@ -159,7 +160,7 @@ internal static class Program
             throw new InvalidOperationException("cancellation not observed");
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
-        Assert(vault.Search("取消刷新").Count == 0 && vault.Files().Count == 6, "cancel rolls back index and graph");
+        Assert(vault.Search("取消刷新").Count == 0 && vault.Files().Count == 7, "cancel rolls back index and graph");
         vault.Index(default);
         Assert(vault.Search("取消刷新", 100).Count == 90, "successful retry");
     }

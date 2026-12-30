@@ -30,6 +30,7 @@
   <script defer src="library.js"></script>
   <script defer src="atlas.js"></script>
   <script defer src="records.js"></script>
+  <script defer src="studio.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -184,6 +185,8 @@
     <button data-command="review" data-icon="review">复习</button>
     <button data-command="stats" data-icon="stats">阅读统计</button>
     <button data-command="records" data-icon="history">阅读档案与备份</button>
+    <button id="customActions" data-command="commands" data-icon="layers" hidden>扩展命令</button>
+    <button data-command="studio" data-icon="style">外观与扩展</button>
     <hr>
     <button data-command="stack" data-icon="layers">堆叠阅读</button>
     <button data-command="style" data-icon="style">阅读样式</button>
@@ -338,6 +341,7 @@
     <label class="switch-row"><span>启动时继续上次阅读</span><input type="checkbox" id="resume"></label>
     <label class="switch-row"><span>悬停预览双链</span><input type="checkbox" id="previewToggle"></label>
     <label class="switch-row"><span>重启时恢复阅读标签</span><input type="checkbox" id="restoreTabs" checked></label>
+    <button type="button" class="row link-row" id="showStudio"><span>外观与扩展包</span><span data-icon="style"></span></button>
     <label class="switch-row"><span>本窗口全局搜索键 · Ctrl+Alt+空格</span><input type="checkbox" id="hotkey"></label>
     <label class="switch-row"><span>静读时自动隐藏工具栏</span><input type="checkbox" id="quietTools"></label>
     <label class="switch-row"><span>减少界面动效</span><input type="checkbox" id="reduceMotion"></label>

@@ -41,6 +41,7 @@ class DesktopTest
         throw new Exception("Timeout "+msg+" → "+check);
     }
     static async Task Shot(string file){
+        if(Environment.GetEnvironmentVariable("PAGELEAF_QUICK")=="1" && file is not ("volume" or "failure"))return;
         await Task.Delay(260);
         using var stream=File.Create(Path.Combine(output,file+".png"));
         await w.Web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
@@ -118,6 +119,11 @@ class DesktopTest
         await Click("#content a[data-path$='织女星.md']");
         await Until("!$t('#stackPane').hidden && $t('#content h1')?.textContent.includes('织女星') && $t('#stackArticle').innerText.includes('夏季大三角')","stacked reading");
         await Shot("stack");
+        await Click("#content a[data-path$='银河.md']");
+        await Until("!$t('#historyLane').hidden && $t('.prior-column').innerText.includes('夏季大三角')","three-column trail");
+        await Shot("trail");
+        await Click("#back");
+        await Until("reader.current?.title==='织女星'","second column return");
         await Click("#stackToggle");
         await Click("#back");
         await Until("$t('#content h1')?.textContent.includes('夏季大三角') && $t('#content img')?.naturalWidth>0","stack return");
@@ -184,6 +190,12 @@ class DesktopTest
         await Until("document.querySelectorAll('#content .pdf-sheet').length===2","side-by-side PDF");
         await Js("typeTest('#content .pl-field[type=search]','searchterm');$t('#content .pl-field[type=search]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))");
         await Until("$t('#content .pl-field[type=number]').value==='2'","PDF text search and page change");
+        await Js("modeTest.value='2';modeTest.dispatchEvent(new Event('change'))");
+        await Until("$t('#content .pdf-spread[data-mode=scroll] .pdf-sheet[data-number=\"2\"]')","continuous PDF");
+        await Js("window.study.open('notes')");
+        await Until("$t('#studyHub .st-jump')","PDF note in unified archive");
+        await Click("#studyHub .st-jump");
+        await Until("$t('#content .pdf-sheet[data-number=\"1\"]') && CSS.highlights.has('study-amber')","return to annotated PDF text");
     }
     static async Task PrivateMode(string storage){
         await Click("#settings");
@@ -210,6 +222,48 @@ class DesktopTest
         await Until("window.reader && document.querySelector('#syPrivacy')?.textContent==='进入' && !document.querySelector('#home').hidden","end private mode");
         await Js("window.$t=s=>document.querySelector(s);window.typeTest=(s,q)=>{const n=$t(s);n.value=q;n.dispatchEvent(new Event('input',{bubbles:true}))}");
     }
+    static async Task Publication(){
+        await Click("#volume footer button:nth-of-type(1)");
+        await Until("window.published?.ext==='html' && published.content.includes('<section') && !published.content.includes('<script')","offline HTML chapters");
+        await Click("#volume footer button:nth-of-type(3)");
+        await Until("published.ext==='epub' && published.chapters.length===4","EPUB inputs");
+        using var payload=JsonDocument.Parse(await Js("published"));
+        using var epub=new MemoryStream();
+        ReaderWindow.MakeEpub(epub,"星空 & 旅行",payload.RootElement.GetProperty("chapters"));
+        epub.Position=0;
+        using var archive=new System.IO.Compression.ZipArchive(epub);
+        if(archive.Entries.First().FullName!="mimetype" || archive.GetEntry("OPS/c4.xhtml")==null)
+            throw new Exception("Invalid EPUB structure");
+        foreach(var entry in archive.Entries.Skip(1)){
+            using var file=entry.Open();
+            System.Xml.Linq.XDocument.Load(file);
+        }
+        await Click("#volume footer button:nth-of-type(2)");
+        await Until("published.ext==='pdf' && document.body.classList.contains('print-book')","PDF print layout");
+        var options=w.Web.CoreWebView2.Environment.CreatePrintSettings();
+        options.ShouldPrintBackgrounds=true;
+        using var pdf=await w.Web.CoreWebView2.PrintToPdfStreamAsync(options);
+        using var temp=new MemoryStream();
+        await pdf.CopyToAsync(temp);
+        await Js("window.endPrint(true);window.api=window.originalApi");
+        await Js("""
+            (async()=>{
+              const pdfjs=await import('./lib/pdf.min.mjs');
+              pdfjs.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',document.baseURI).href;
+              const data=Uint8Array.from(atob('PAYLOAD'),x=>x.charCodeAt(0));
+              const doc=await pdfjs.getDocument({data,isEvalSupported:false}).promise;
+              const pages=[];
+              for(let i=1;i<=doc.numPages;i++){
+                const page=await doc.getPage(i),txt=await page.getTextContent();
+                pages.push(txt.items.map(t=>t.str).join('').replace(/\s+/g,''));
+              }
+              window.printedPages=pages;await doc.destroy();
+            })().catch(e=>window.printedPages=[e.message])
+            """.Replace("PAYLOAD",Convert.ToBase64String(temp.ToArray())));
+        await Until("window.printedPages","PDF round trip");
+        Console.WriteLine(await Js("printedPages.map(p=>p.slice(0,18))"));
+        await Until("printedPages.length>=6 && [1,2,3,4].every(i=>printedPages.some(t=>t.includes('第'+i+'章')))","exported PDF includes all four chapter headings");
+    }
     static async Task Run(){
         elapsed.Start();
         string storage=Path.Combine(output,Guid.NewGuid().ToString("N"));
@@ -222,9 +276,42 @@ class DesktopTest
         await TabsAndWindows();
         await Shot("reader");
         await ReadingTools();
+        await Js("window.atlas()");
+        await Until("$t('#atlas .atlas-item')","atlas folders");
+        await Shot("atlas");
+        await Js("$t('#atlas').close();window.records()");
+        await Until("$t('#records #goalMinutes')","archive and reading goal");
+        await Shot("records");
+        await Js("""
+            window.originalApi=window.api;
+            window.api=(name,params)=>{
+              if(name==='publish'){
+                window.published=params;
+                if(params.ext==='pdf')return new Promise(resolve=>window.endPrint=resolve);
+                return Promise.resolve(true);
+              }
+              if(name==='importJSON')return Promise.resolve(JSON.parse(published.content));
+              return originalApi(name,params);
+            }
+            """);
+        await Click("#records footer .primary");
+        await Until("JSON.parse(published.content).study.marks.length>0","archive backup");
+        await Click("#records footer button");
+        await Until("$t('#records main').textContent.includes('新增 0 条摘录')","merge preview deduplicates notes");
+        await Click("#records main .primary");
+        await Until("$t('#records output').textContent.includes('已合并')","archive merge");
+        await Js("$t('#records').close()");
+        await Click("#showStudio");
+        await Until("$t('#studio .studio-preview')","local theme studio");
+        await Shot("studio");
+        await Click("#studio aside button:nth-child(2)");
+        await Until("document.documentElement.dataset.style==='pro'","compact layout");
+        await Click("#showStudio");await Click("#studio aside button");
+        await Until("document.documentElement.dataset.style==='classic' && !$t('#studio[open]')","classic layout");
         await Js("window.library.bind('星空图鉴')");
         await Until("document.querySelectorAll('#volume .chapter').length===4","continuous volume");
         await Shot("volume");
+        await Publication();
         await Js("$t('#volume').close()");
         await Click("#vaultSearch");
         await Js("typeTest('#searchInput','znx')");
@@ -233,7 +320,7 @@ class DesktopTest
         await Until("$t('#results').children.length===1 && $t('#results').innerText.includes('织女星')","field search");
         await Js("$t('#searchBox').close()");
         await Click("#content a[data-path$='织女星.md']");
-        await Until("$t('#content h1')?.textContent.includes('织女星')","wiki link");
+        await Until("$t('#content h1')?.textContent.includes('织女星') && !$t('#back').disabled && !$t('dialog[open]')","wiki link");
         await Click("#back");
         await Until("$t('#content h1')?.textContent.includes('夏季大三角')","back");
         await Click("#forward");
@@ -290,6 +377,17 @@ class DesktopTest
         await Until("$t('#content h1')?.textContent==='第二篇' && $t('#backlinks').innerText.includes('起始页')","live backlinks");
         await Click("#goHome");
         await Until("!$t('#home').hidden","home after test");
+        var master=w;
+        w=master.OpenPreview(note);
+        await w.Started.Task.WaitAsync(TimeSpan.FromSeconds(25));
+        await Until("window.reader?.vault?.single && reader.vault.files.length===1 && reader.current?.path==='起始页.md' && document.body.dataset.private==='true'","single-file isolated preview");
+        var single=w;
+        await Js("window.desktop.newWindow(reader.current.path)");
+        for(int i=0;i<100 && Application.Current.Windows.Count==2;i++)await Task.Delay(50);
+        w=Application.Current.Windows.OfType<ReaderWindow>().Single(x=>x!=master && x!=single);
+        await w.Started.Task.WaitAsync(TimeSpan.FromSeconds(25));
+        await Until("window.reader?.vault?.single && reader.vault.files.length===1 && reader.current?.path==='起始页.md'","new window preserves preview isolation");
+        w.Close();single.Close();w=master;
         if(samples!=null)await Formats(samples);
         if(w.Errors.Count!=0)throw new Exception("unexpected errors");
         Console.WriteLine("PASS");
