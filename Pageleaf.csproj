@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AssemblyName>Pageleaf</AssemblyName>
+    <RootNamespace>Pageleaf</RootNamespace>
+    <Version>1.5.0</Version>
+    <Company>Pageleaf</Company>
+    <Product>页间 Pageleaf</Product>
+    <Description>离线 Obsidian 只读阅读器</Description>
+    <ApplicationIcon>Assets\Pageleaf.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.12.4" />
+    <Content Include="Web\**\*;Demo\**\*;ThirdParty\**\*;LICENSE;README.md" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="Tests\**\*" />
+    <EmbeddedResource Include="Assets\ReleasePublic.pem" LogicalName="Pageleaf.PublicKey" />
+  </ItemGroup>
+</Project>

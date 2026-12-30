@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.bcmap binary
+*.icc binary
+*.wasm binary
+*.pfb binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.otf binary
+Web/lib/** -text
+Assets/*.isl -text

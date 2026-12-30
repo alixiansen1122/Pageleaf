@@ -1,0 +1,331 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Pageleaf.Core;
+using Pageleaf.Render;
+
+namespace Pageleaf;
+
+internal sealed class ReaderStore : IDisposable
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public string BasePath { get; }
+    public string? InitialRoot {get;set;}
+    private string IndexDir => Path.Combine(BasePath,"Search");
+    private string StateFile => Path.Combine(BasePath,"reader.json");
+    private readonly Action<string,object> send;
+    private readonly SemaphoreSlim gate = new(1,1);
+    private readonly CancellationTokenSource ending = new();
+    private Preferences preferences;
+    private Preferences? savedSession;
+    private CancellationTokenSource? indexLifetime;
+    private Task? firstIndex;
+    private readonly Dictionary<string,(long modified,string? target)> coverMemo=new(StringComparer.OrdinalIgnoreCase);
+    private bool Private => savedSession!=null;
+    internal bool PrivateActive => Private;
+    internal string? ActiveRoot => openPath;
+    internal bool ProtectedDestination(string path) =>
+        InDirectory(path,BasePath) || InDirectory(path,AppContext.BaseDirectory) ||
+        (openPath!=null && InDirectory(path,openPath)) ||
+        preferences.Recent.Concat(savedSession?.Recent??[]).Any(root=>InDirectory(path,root));
+    private FileSystemWatcher? watcher;
+    private System.Threading.Timer? debounce;
+    private Vault? current;
+    private PageRenderer? renderer;
+    private Dictionary<string,Entry> pages = new(StringComparer.OrdinalIgnoreCase);
+    private bool closed;
+    private string? openPath => current?.Root;
+    private readonly string demo = Path.Combine(AppContext.BaseDirectory, "Demo");
+
+    internal sealed class Preferences
+    {
+        public JsonObject Settings { get; set; } = new();
+        public List<string> Recent { get; set; } = [];
+        public string LastRoot { get; set; } = "";
+        public string CustomCss {get;set;}="";
+        public Dictionary<string,LocalNotes> Libraries {get;set;} = new();
+    }
+
+    internal sealed class LocalNotes
+    {
+        public string[] Bookmarks {get;set;}=[];
+        public string[] History {get;set;}=[];
+        public Dictionary<string,double> Positions {get;set;} = new();
+        public string LastPath {get;set;}="";
+        public JsonObject Study {get;set;}=new();
+        public JsonObject Shelf {get;set;}=new();
+        public JsonObject Covers {get;set;}=new();
+    }
+
+    public ReaderStore(string directory, Action<string,object> post)
+    {
+        BasePath=Path.GetFullPath(directory);
+        send=post;
+        Directory.CreateDirectory(BasePath);
+        preferences=new();
+        if(File.Exists(StateFile))
+        {
+            try { preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(StateFile),Json) ?? new(); }
+            catch(JsonException){ /* Keep a malformed file for manual recovery. */
+                File.Move(StateFile,StateFile+"."+DateTimeOffset.Now.ToUnixTimeMilliseconds()+".bad");
+            }
+        }
+    }
+
+    private void WriteState()
+    {
+        if(Private)return;
+        string tmp=StateFile+".new";
+        File.WriteAllBytes(tmp,JsonSerializer.SerializeToUtf8Bytes(preferences,Json));
+        File.Move(tmp,StateFile,true);
+    }
+
+    private Dictionary<string,string> Covers(Vault v)
+    {
+        var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var folder in v.Files().Where(f=>f.Path.EndsWith(".md",StringComparison.OrdinalIgnoreCase))
+            .GroupBy(e=>e.Path[..Math.Max(0,e.Path.LastIndexOf('/'))],StringComparer.OrdinalIgnoreCase).Take(350))
+        {
+            var key=folder.Key;
+            var book=folder.FirstOrDefault(t=>t.Title.Equals("index",StringComparison.OrdinalIgnoreCase)
+                ||t.Title.Equals("README",StringComparison.OrdinalIgnoreCase)|| t.Title.Equals(Path.GetFileName(key),StringComparison.OrdinalIgnoreCase))
+                ??folder.First();
+            if(!coverMemo.TryGetValue(book.Path,out var item)||item.modified!=book.Modified)
+            {
+                string? name=null;
+                try{
+                    string excerpt=v.Excerpt(book.Path,1300);
+                    if(excerpt.StartsWith("---",StringComparison.Ordinal)){
+                        var match=System.Text.RegularExpressions.Regex.Match(excerpt.Split("\n---",2)[0],@"(?im)^(?:cover|banner|image|封面)\s*:\s*([^\r\n]+)");
+                        if(match.Success)name=match.Groups[1].Value.Trim().Trim('\'','"','[',']','!').Split('|')[0];
+                    }
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+                coverMemo[book.Path]=item=(book.Modified,name);
+            }
+            foreach(string? file in new[]{item.target,"./cover.jpg","./cover.png","./封面.jpg","./封面.png"}){
+                if(string.IsNullOrEmpty(file)||file.Contains(':'))continue;
+                var target=v.Resolve(book.Path,file);
+                if(target!=null&&VaultFiles.IsImage(target)){result[key]=target;break;}
+            }
+        }
+        return result;
+    }
+
+    private string DisplayName(string root) => root.Equals(demo,StringComparison.OrdinalIgnoreCase) ? "观星笔记 · 示例库" :
+        (new DirectoryInfo(root)).Name;
+
+    public static string Param(JsonElement data,string field) =>
+        data.ValueKind==JsonValueKind.Object && data.TryGetProperty(field,out var v) && v.ValueKind==JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    private static bool InDirectory(string child,string parent)
+    {
+        var rel=Path.GetRelativePath(parent,child);
+        return !Path.IsPathRooted(rel) && rel!=".." && !rel.StartsWith(@"..\",StringComparison.Ordinal);
+    }
+
+    private LocalNotes Notes
+    {
+        get
+        {
+            string key=openPath!.ToUpperInvariant();
+            if(!preferences.Libraries.TryGetValue(key,out var perVault))
+                preferences.Libraries[key]=perVault=new LocalNotes();
+            return perVault;
+        }
+    }
+
+    private void UpdateFiles(Vault vault)
+    {
+        pages = new Dictionary<string,Entry>(StringComparer.OrdinalIgnoreCase);
+        foreach(var entry in vault.Files())pages.TryAdd(entry.Path,entry);
+    }
+
+    private object Open(string root)
+    {
+        if(root==":demo:")root=demo;
+        if(!Path.IsPathFullyQualified(root))throw new ArgumentException("请选择完整的本地笔记库路径。");
+        root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if(InDirectory(BasePath,root)||InDirectory(root,BasePath))
+            throw new InvalidOperationException("请选择独立的笔记库文件夹，不能与页间的数据目录重叠。");
+        if(!Directory.Exists(root))throw new DirectoryNotFoundException("找不到这个笔记库，请重新选择文件夹。");
+        var v=new Vault(root,IndexDir,Private);
+        bool defer;
+        var changes=new FileSystemWatcher(v.Root) {
+            NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.Size|NotifyFilters.DirectoryName|NotifyFilters.FileName,
+            IncludeSubdirectories=true, InternalBufferSize=32768
+        };
+        System.Threading.Timer? timer=null;
+        try
+        {
+            timer = new System.Threading.Timer(state => { _ = RescanAsync(v); }, null,Timeout.Infinite,Timeout.Infinite);
+            void Trigger(object? sender, EventArgs e) {
+                try {timer.Change(650,Timeout.Infinite);}catch(ObjectDisposedException){}
+            }
+            changes.Created+=Trigger;changes.Deleted+=Trigger;changes.Changed+=Trigger;changes.Renamed+=Trigger;changes.Error+=Trigger;
+            changes.EnableRaisingEvents=true;
+            defer=v.Preview(ending.Token).Count>500;
+            if(!defer)v.Index(ending.Token,n=>send("indexProgress",new {count=n}));
+            ending.Token.ThrowIfCancellationRequested();
+        }
+        catch {changes.Dispose();timer?.Dispose();v.Dispose();throw;}
+        CloseBook();
+        current=v;renderer=new PageRenderer(v);watcher=changes;debounce=timer;
+        UpdateFiles(v);
+        if(defer){
+            indexLifetime=CancellationTokenSource.CreateLinkedTokenSource(ending.Token);
+            var ct=indexLifetime.Token;
+            firstIndex=Task.Run(()=>v.Index(ct,n=>{if(!ct.IsCancellationRequested&&n%512==0)send("indexProgress",new{count=n});}),ct);
+            _ = AfterInitial(v,firstIndex,ct);
+        }
+        preferences.Recent.RemoveAll(p=>p.Equals(v.Root,StringComparison.OrdinalIgnoreCase));
+        preferences.Recent.Insert(0,v.Root);
+        preferences.Recent=preferences.Recent.Take(10).ToList();
+        preferences.LastRoot=v.Root;
+        var state=Notes;
+        if(v.Root.Equals(demo,StringComparison.OrdinalIgnoreCase)&&state.LastPath.Length==0)state.LastPath="夏季大三角.md";
+        WriteState();
+        return new {root=v.Root,name=DisplayName(v.Root),files=v.Files(),state.Bookmarks,state.History,state.Positions,state.LastPath,
+            state.Study,state.Covers,state.Shelf,indexing=defer,autoCovers=defer?new Dictionary<string,string>():Covers(v)};
+    }
+
+    private async Task AfterInitial(Vault v,Task job,CancellationToken token){
+        try{
+            await job.ConfigureAwait(false);
+            await gate.WaitAsync(token).ConfigureAwait(false);
+            try{
+                if(current!=v||closed)return;
+                UpdateFiles(v);
+                send("vaultUpdated",new {root=v.Root,files=v.Files(),indexing=false,autoCovers=Covers(v)});
+            }finally{gate.Release();}
+        }
+        catch(OperationCanceledException){}
+        catch(Exception e){if(!token.IsCancellationRequested)send("pageError",new{message="索引失败，"+e.Message});}
+    }
+
+    private async Task RescanAsync(Vault vault)
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if(closed || current!=vault)return;
+            vault.Index(ending.Token);
+            UpdateFiles(vault);
+            send("vaultUpdated",new {root=vault.Root,files=vault.Files(),indexing=false,autoCovers=Covers(vault)});
+        }
+        catch(OperationCanceledException){}
+        catch(Exception e){send("pageError",new {message="刷新文件夹失败，"+e.Message});}
+        finally{gate.Release();}
+    }
+
+    private bool Save(JsonElement data)
+    {
+        if(data.TryGetProperty("css",out var css)&&css.ValueKind==JsonValueKind.String)preferences.CustomCss=css.GetString()??"";
+        if(data.TryGetProperty("study",out var study)&&study.ValueKind==JsonValueKind.Object)
+        {
+            var key=Param(data,"studyRoot").ToUpperInvariant();
+            if(!preferences.Libraries.TryGetValue(key,out var target))return false;
+            target.Study=JsonNode.Parse(study.GetRawText())!.AsObject();
+        }
+        if (data.TryGetProperty("settings",out var options)&&options.ValueKind==JsonValueKind.Object)
+            preferences.Settings=JsonNode.Parse(options.GetRawText())!.AsObject();
+        if (current!=null)
+        {
+            var state=Notes;
+            if(data.TryGetProperty("covers",out var covers)&&covers.ValueKind==JsonValueKind.Object)
+                state.Covers=JsonNode.Parse(covers.GetRawText())!.AsObject();
+            if(data.TryGetProperty("shelf",out var shelf)&&shelf.ValueKind==JsonValueKind.Object)
+                state.Shelf=JsonNode.Parse(shelf.GetRawText())!.AsObject();
+            string[] List(JsonElement list,int max)=> list.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String)
+                .Select(x=>x.GetString()!).Where(x=>x.Length<=32768).Distinct().Take(max).ToArray();
+            if(data.TryGetProperty("bookmarks",out var b)&&b.ValueKind==JsonValueKind.Array)state.Bookmarks=List(b,50000);
+            if(data.TryGetProperty("history",out var h)&&h.ValueKind==JsonValueKind.Array)state.History=List(h,300);
+            if(data.TryGetProperty("positions",out var positions)&&positions.ValueKind==JsonValueKind.Object)
+                foreach(var item in positions.EnumerateObject())
+                    if(item.Value.ValueKind==JsonValueKind.Number&&item.Value.TryGetDouble(out var num)&&double.IsFinite(num))
+                        state.Positions[item.Name]=Math.Max(0,num);
+            if(data.TryGetProperty("lastPath",out _))state.LastPath=Param(data,"lastPath");
+        }
+        WriteState();return true;
+    }
+
+    internal Task<object?> CallAsync(string method,JsonElement data,string? chosen=null)
+    {
+        // Queue work before switching to the pool so consecutive state changes keep their order.
+        var turn=gate.WaitAsync(ending.Token);
+        return Run();
+        async Task<object?> Run(){
+            await turn.ConfigureAwait(false);
+            try{return await Task.Run(()=>Call(method,data,chosen),ending.Token).ConfigureAwait(false);}
+            finally{gate.Release();}
+        }
+    }
+
+    private object? Call(string method,JsonElement data,string? chosen)
+    {
+        switch(method)
+        {
+            case "session":return new{isPrivate=Private,css=preferences.CustomCss,portable=File.Exists(Path.Combine(AppContext.BaseDirectory,"portable.flag"))};
+            case "privacy":
+                bool enabled=data.GetProperty("enabled").GetBoolean();
+                if(enabled==Private)return true;
+                CloseBook();
+                if(enabled){savedSession=preferences;preferences=new(){Settings=(JsonObject)preferences.Settings.DeepClone(),CustomCss=preferences.CustomCss};}
+                else{preferences=savedSession!;savedSession=null;}
+                return true;
+            case "init":
+                var settings=preferences.Settings.DeepClone().AsObject();
+                string first=preferences.LastRoot;
+                if(!string.IsNullOrEmpty(InitialRoot)){first=InitialRoot;InitialRoot=null;settings["resume"]=true;}
+                return new {recent=preferences.Recent.Select(root=>new{root,name=DisplayName(root)}).ToArray(),settings,lastRoot=first};
+            case "open":return Open(chosen??Param(data,"root"));
+            case "save":return Save(data);
+            case "home":CloseBook();preferences.LastRoot="";WriteState();return true;
+            case "clear":
+                CloseBook();preferences=new();savedSession=null;
+                File.Delete(StateFile);
+                File.Delete(StateFile+".new");
+                if(Directory.Exists(IndexDir) && !File.GetAttributes(IndexDir).HasFlag(FileAttributes.ReparsePoint))
+                    foreach(string file in Directory.EnumerateFiles(IndexDir,"vault-v1-*.sqlite*"))
+                        if(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(file),@"^vault-v1-[A-Fa-f0-9]{64}\.sqlite(?:-shm|-wal|-journal)?$"))File.Delete(file);
+                return true;
+        }
+        if(current==null||renderer==null)throw new InvalidOperationException("请先打开笔记库。");
+        switch(method)
+        {
+            case "graph":
+                firstIndex?.GetAwaiter().GetResult();
+                return current.Links();
+            case "note":
+                if(!pages.TryGetValue(Param(data,"path"),out var page))throw new FileNotFoundException("找不到笔记，可能已被移动。");
+                string html=renderer.Render(page.Path);
+                return new {html,backlinks=current.Backlinks(page.Path),page.Title,page.Path};
+            case "search":
+                firstIndex?.GetAwaiter().GetResult();
+                var q=Param(data,"query");
+                return current.Search(q[..Math.Min(512,q.Length)]);
+            case "refresh":
+                current.Index(ending.Token);
+                UpdateFiles(current);
+                return new {files=current.Files()};
+            default:throw new InvalidOperationException("不支持此操作。");
+        }
+    }
+
+    public byte[] Image(string path)=>(Volatile.Read(ref current)??throw new InvalidOperationException()).Asset(path);
+    public Stream Media(string path)=>(Volatile.Read(ref current)??throw new InvalidOperationException()).OpenMedia(path);
+    private void CloseBook()
+    {
+        watcher?.Dispose();watcher=null;debounce?.Dispose();debounce=null;
+        indexLifetime?.Cancel();
+        try{firstIndex?.GetAwaiter().GetResult();}catch(Exception){}
+        firstIndex=null;indexLifetime?.Dispose();indexLifetime=null;coverMemo.Clear();
+        current?.Dispose();current=null;renderer=null;pages.Clear();
+    }
+
+    public void Dispose()
+    {
+        if(closed)return;
+        closed=true;ending.Cancel();
+        gate.Wait();
+        try{CloseBook();}finally{gate.Release();}
+    }
+}

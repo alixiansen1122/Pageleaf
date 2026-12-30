@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>页间 · Pageleaf</title>
+  <link rel="stylesheet" href="lib/katex/katex.min.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="bridge.css">
+  <link rel="stylesheet" href="shelf.css">
+  <link rel="stylesheet" href="reader-layout.css">
+  <link rel="stylesheet" href="graph.css">
+  <link rel="stylesheet" href="study.css">
+  <link rel="stylesheet" href="formats.css">
+  <link rel="stylesheet" href="system.css">
+  <script defer src="lib/katex/katex.min.js"></script>
+  <script defer src="lib/highlight.min.js"></script>
+  <script defer src="bridge.js"></script>
+  <script defer src="graph.js"></script>
+  <script defer src="study.js"></script>
+  <script defer src="formats.js"></script>
+  <script defer src="system.js"></script>
+  <script defer src="shelf.js"></script>
+  <script defer src="reader-layout.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="emblem" x2=".9" y2="1">
+        <stop stop-color="#45b397"/><stop offset="1" stop-color="#126054"/>
+      </linearGradient>
+      <symbol id="leaf" viewBox="0 0 40 40">
+        <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#emblem)"/>
+        <path d="M8 12q6 0 10.5 4.5v14Q14 26 8 26Z" fill="#cbf4dc"/>
+        <path d="M21 30.5V17q3-7.5 11-9v12q-1 6-11 10.5" fill="#f8fff6"/>
+        <path d="M22 28q1-7 7-14" fill="none" stroke="#208975" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main id="home" hidden>
+    <aside id="librarySide">
+      <div class="brand"><svg aria-hidden="true"><use href="#leaf"/></svg>页间<span>Pageleaf</span></div>
+      <button class="primary" id="openVault" data-icon="folderOpen" title="打开本地笔记库 (Ctrl+O)">打开笔记库</button>
+      <nav id="shelfSections" aria-label="书架分类" hidden>
+        <button data-section="books" data-icon="library">我的书架</button>
+        <button data-section="recent" data-icon="history">最近阅读</button>
+        <button data-section="saved" data-icon="bookmark">我的收藏</button>
+      </nav>
+      <section id="recentSection" hidden>
+        <h2>笔记库</h2>
+        <nav id="recentList" aria-label="切换笔记库"></nav>
+      </section>
+      <div class="library-bottom">
+        <button id="homeKeys" data-icon="keyboard" title="键盘快捷键 (Ctrl+/)" aria-label="键盘快捷键"></button>
+        <button id="settings" data-icon="settings">设置</button>
+      </div>
+    </aside>
+    <section class="shelf-main">
+      <header id="shelfTop">
+        <div class="shelf-title">
+          <button id="shelfUp" class="icon" data-icon="back" title="上一级" aria-label="上一级" hidden></button>
+          <h1 id="shelfHeading">书架</h1><span id="shelfCount"></span><small id="shelfIndex" hidden>正在索引…</small>
+        </div>
+        <div class="shelf-actions" id="shelfActions" hidden>
+          <button id="shelfSearch" data-icon="search" title="搜索库内正文 (Ctrl+K)">搜索<kbd>Ctrl K</kbd></button>
+          <button id="libraryMenu" class="icon" data-icon="more" title="知识工具与库操作" aria-label="知识工具与库操作" aria-expanded="false"></button>
+        </div>
+        <span id="localTag" data-icon="lock">本地只读</span>
+      </header>
+      <section id="welcome" aria-label="开始阅读">
+        <div class="sample-book">
+          <button class="book-jacket" id="sampleCover" aria-label="试读观星笔记">
+            <svg viewBox="0 0 300 420" aria-hidden="true">
+              <rect width="300" height="420" fill="#1c3749"/>
+              <g fill="none" stroke="#9cc4ce" stroke-width=".65" opacity=".55">
+                <circle cx="232" cy="285" r="78"/><circle cx="232" cy="285" r="110"/>
+                <circle cx="232" cy="285" r="145"/><circle cx="232" cy="285" r="182"/>
+                <path d="M26 362 296 252M96 125 300 373M171 416 254 115M78 273 305 292"/>
+              </g>
+              <g fill="#fffdeb" opacity=".75" id="stars"></g>
+              <g fill="none" stroke="#e8c993" stroke-width="1.25">
+                <path d="M105 219 243 176 210 335Z"/>
+                <circle cx="105" cy="219" r="8"/><circle cx="243" cy="176" r="8"/><circle cx="210" cy="335" r="8"/>
+              </g>
+              <g fill="#ffdf9e"><circle cx="105" cy="219" r="4"/><circle cx="243" cy="176" r="4"/><circle cx="210" cy="335" r="4"/></g>
+              <g fill="#fcf4da" font-family="Georgia, serif" font-size="12" font-style="italic">
+                <text x="66" y="209">Vega</text><text x="220" y="158">Deneb</text><text x="171" y="352">Altair</text>
+              </g>
+              <g fill="#f9edd4"><text x="43" y="73" font-size="31" letter-spacing="5" font-family="STZhongsong, SimSun, serif">观星笔记</text>
+                <text x="45" y="103" font-size="11" letter-spacing="2" font-family="Georgia, serif">A FIELD GUIDE TO STARS</text>
+                <text x="45" y="388" font-size="10" letter-spacing="3" font-family="Georgia, serif">PAGELEAF</text>
+              </g>
+            </svg>
+          </button>
+          <div class="sample-copy">
+            <span>示例笔记库</span>
+            <h2>夏季大三角</h2>
+            <p>夏夜抬头，先在天顶附近找一颗亮星。等眼睛适应夜色，另外两颗亮星也会慢慢显出来。把它们连在一起，就是夏季大三角。</p>
+            <button id="openDemo" class="sample-action">试读《观星笔记》<span data-icon="forward"></span></button>
+          </div>
+        </div>
+      </section>
+      <div id="shelfBody" hidden>
+        <div class="shelf-toolbar">
+          <label class="filter" data-icon="search"><input type="text" id="bookFilter" aria-label="筛选书名" placeholder="筛选书名" autocomplete="off" spellcheck="false"></label>
+          <button class="text-btn" id="bookFromDir" data-icon="book" title="按章节阅读当前文件夹">整目录阅读</button>
+          <label class="order" data-icon="sort"><select id="bookOrder" aria-label="书架排序">
+            <option value="read">最近阅读</option><option value="name">名称顺序</option>
+            <option value="created">最近添加</option><option value="modified">最近修改</option>
+            <option value="frequency">阅读次数</option><option value="progress">阅读进度</option>
+          </select></label>
+          <div id="viewChoices">
+            <button class="icon" data-icon="grid" data-view="grid" title="网格" aria-label="网格"></button>
+            <button class="icon" data-icon="list" data-view="list" title="列表" aria-label="列表"></button>
+            <button class="icon" data-icon="masonry" data-view="masonry" title="瀑布流" aria-label="瀑布流"></button>
+          </div>
+        </div>
+        <div id="booksViewport">
+          <button id="continueReading" hidden></button>
+          <div id="books"></div>
+          <p id="shelfMessage" hidden></p>
+          <button id="moreBooks" class="secondary" hidden>加载更多</button>
+        </div>
+      </div>
+      <button id="sampleLink" class="text-btn" data-icon="book" hidden>打开示例库</button>
+    </section>
+  </main>
+
+  <dialog id="bookDialog" class="card">
+    <div class="dialog-heading"><h2>书册详情</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
+    <div class="book-summary">
+      <div id="bookPreview"></div>
+      <div class="book-info">
+        <h3 id="bookTitle"></h3>
+        <p id="bookMeta"></p>
+        <div class="book-edit">
+          <button class="text-btn" data-icon="image" id="chooseCover">选择封面</button>
+          <button class="text-btn" id="resetCover">恢复默认</button>
+        </div>
+        <div class="actions"><button class="primary" id="readBook">开始阅读</button>
+          <button class="secondary" id="browseBook">浏览目录</button>
+        </div>
+      </div>
+    </div>
+    <h3 id="chapterHeading">章节</h3><div id="chapterList"></div>
+  </dialog>
+
+  <section id="toolsMenu" class="card" hidden>
+    <button data-command="global" data-icon="network">全局图谱</button>
+    <button data-command="local" data-icon="local">局部图谱</button>
+    <hr>
+    <button data-command="notes" data-icon="pen">划线与批注</button>
+    <button data-command="review" data-icon="review">复习</button>
+    <button data-command="stats" data-icon="stats">阅读统计</button>
+    <hr>
+    <button data-command="stack" data-icon="layers">堆叠阅读</button>
+    <button data-command="style" data-icon="style">阅读样式</button>
+    <button data-command="settings" data-icon="settings">设置</button>
+    <button data-command="leave" data-icon="exit">关闭当前库</button>
+  </section>
+
+  <main id="reader" hidden>
+    <header class="topbar">
+      <button id="goHome" title="我的书架 (Ctrl+Shift+H)" aria-label="我的书架"><svg aria-hidden="true"><use href="#leaf"/></svg></button>
+      <button id="toggleLeft" class="icon" data-icon="panel" title="文件侧栏 (Ctrl+B)" aria-label="文件侧栏"></button>
+      <span class="divider"></span>
+      <button id="back" class="icon" data-icon="back" title="后退 (Alt+←)" aria-label="后退" disabled></button>
+      <button id="forward" class="icon" data-icon="forward" title="前进 (Alt+→)" aria-label="前进" disabled></button>
+      <div id="breadcrumb"></div>
+      <button id="stackToggle" class="icon" data-icon="layers" title="堆叠阅读 (Ctrl+Shift+L)" aria-label="堆叠阅读"></button>
+      <button id="bookMark" class="icon" data-icon="bookmark" title="收藏 (Ctrl+D)" aria-label="收藏"></button>
+      <button id="openFind" class="icon" data-icon="find" title="页内查找 (Ctrl+F)" aria-label="页内查找"></button>
+      <button id="appearance" class="icon" title="阅读样式" aria-label="阅读样式">Aa</button>
+      <button id="focus" class="icon" data-icon="expand" title="专注阅读 (F11)" aria-label="专注阅读"></button>
+      <span class="divider"></span>
+      <button id="readerTools" class="icon" data-icon="more" title="图谱、批注与更多工具" aria-label="更多工具" aria-expanded="false"></button>
+      <button id="toggleRight" class="icon flip" data-icon="panel" title="大纲与反链 (Ctrl+Shift+B)" aria-label="大纲与反链"></button>
+    </header>
+
+    <nav id="trailTabs" hidden aria-label="堆叠笔记"></nav>
+    <div id="workspace">
+      <aside id="left" aria-label="笔记库">
+        <div class="vault-heading">
+          <button id="switchVault" title="切换笔记库" data-icon="library"><span id="vaultName"></span></button>
+          <button id="openSettings" class="icon" data-icon="settings" title="设置" aria-label="设置"></button>
+        </div>
+        <button id="vaultSearch" data-icon="search"><span>搜索笔记</span><kbd>Ctrl K</kbd></button>
+        <div class="tabs" id="sections">
+          <button id="fileTab" data-tab="files" aria-pressed="true">文件</button>
+          <button id="bookmarkTab" data-tab="bookmarks" aria-pressed="false">收藏</button>
+          <button id="historyTab" data-tab="history" aria-pressed="false">历史</button>
+        </div>
+        <nav id="tree" aria-label="浏览笔记"></nav>
+        <div class="aside-foot">
+          <span id="count"></span>
+          <button id="graphGlobal" class="icon sm" data-icon="network" aria-label="全局图谱" title="全局图谱"></button>
+          <button id="foldAll" class="icon sm" data-icon="fold" aria-label="折叠所有文件夹" title="折叠所有文件夹"></button>
+          <button id="showKeys" class="icon sm" data-icon="keyboard" aria-label="快捷键" title="快捷键"></button>
+        </div>
+      </aside>
+      <section id="stackPane" hidden>
+        <header><strong></strong><button id="activatePane" class="icon sm" data-icon="expand" title="在主栏打开" aria-label="在主栏打开"></button><button id="dismissPane" class="icon sm" data-icon="x" title="关闭此栏" aria-label="关闭此栏"></button></header>
+        <div id="stackArticle" class="prose"></div>
+      </section>
+      <div id="paper">
+        <div id="scroller" tabindex="0" aria-label="阅读区域">
+          <article id="content" class="prose"></article>
+          <section id="empty" hidden>
+            <span data-icon="book"></span><h2></h2><p></p>
+            <button id="emptyHome" class="secondary">返回首页</button>
+          </section>
+        </div>
+        <div class="read-foot">
+          <button id="prevChapter" class="icon sm" data-icon="prev" title="上一章 (Ctrl+←)" aria-label="上一章"></button>
+          <button id="nextChapter" class="icon sm" data-icon="next" title="下一章 (Ctrl+→)" aria-label="下一章"></button>
+          <span id="readMode" data-icon="lock">只读</span><span id="readingTime"></span>
+          <div id="meter"><i></i></div>
+          <span id="readingProgress">0%</span>
+          <div id="pageControls">
+            <button id="prevPage" class="icon sm" data-icon="left" title="上一页 (Page Up)" aria-label="上一页"></button>
+            <span id="pageNumber"></span>
+            <button id="nextPage" class="icon sm" data-icon="right" title="下一页 (Page Down)" aria-label="下一页"></button>
+          </div>
+          <button id="autoRead" class="icon sm" data-icon="play" title="自动阅读" aria-label="自动阅读"></button>
+        </div>
+        <button id="leaveFocus" data-icon="collapse" title="退出专注 (Esc)" aria-label="退出专注"></button>
+        <section id="findBar" hidden>
+          <input type="text" id="findInput" spellcheck="false" placeholder="页内查找" aria-label="页内查找" autocomplete="off">
+          <output id="findCount"></output>
+          <button class="icon sm" id="prevMatch" data-icon="up" title="上一项 (Shift+Enter)" aria-label="上一项"></button>
+          <button class="icon sm" id="nextMatch" data-icon="down" title="下一项 (Enter)" aria-label="下一项"></button>
+          <button class="icon sm" id="closeFind" data-icon="x" title="关闭 (Esc)" aria-label="关闭查找"></button>
+        </section>
+      </div>
+      <aside id="right" aria-label="笔记导航">
+        <section class="toc">
+          <h2 data-icon="list">大纲
+            <button id="graphLocal" class="icon sm" data-icon="local" title="局部图谱" aria-label="局部图谱"></button>
+          </h2>
+          <nav id="outline" aria-label="文章大纲"></nav>
+        </section>
+        <section class="mentions">
+          <h2 data-icon="link">反向链接 <small id="linkCount"></small></h2>
+          <nav id="backlinks" aria-label="引用此文的笔记"></nav>
+        </section>
+        <div class="aside-tools">
+          <button data-command="notes" data-icon="pen">批注</button>
+          <button data-command="review" data-icon="review">复习</button>
+          <button data-command="stats" data-icon="stats">统计</button>
+        </div>
+      </aside>
+      <button id="backdrop" aria-label="关闭侧栏" hidden></button>
+    </div>
+  </main>
+
+  <section id="stylePanel" class="card" aria-label="阅读样式" hidden>
+    <div class="row"><h2>阅读样式</h2><button id="resetStyle" class="text-btn">恢复默认</button></div>
+    <div class="choices themes" data-pref="theme"></div>
+    <div class="row"><span>字体</span><div class="choices" data-pref="font">
+      <button data-value="sans">黑体</button><button data-value="serif">宋体</button>
+      <button data-value="kai">楷体</button><button data-value="custom">自选</button>
+    </div></div>
+    <label class="row" id="fontRow" hidden><span>本机字体</span>
+      <input type="text" id="customFont" list="availableFonts" maxlength="96" autocomplete="off" placeholder="输入或选择字体"><datalist id="availableFonts"></datalist>
+    </label>
+    <div class="row"><span>字号</span><div class="choices stepper">
+      <button id="smaller" aria-label="减小字号" data-icon="minus"></button>
+      <output id="fontSize"></output><button id="larger" aria-label="增大字号" data-icon="plus"></button>
+    </div></div>
+    <label class="row adjust"><span>行距</span><input type="range" data-option="line" min="1.3" max="2.6" step=".05"><output></output></label>
+    <label class="row adjust"><span>段间距</span><input type="range" data-option="paragraph" min="0" max="2.2" step=".1"><output></output></label>
+    <label class="row adjust"><span>版心宽度</span><input type="range" data-option="width" min="480" max="1240" step="20"><output></output></label>
+    <label class="row adjust"><span>页边距</span><input type="range" data-option="margin" min="12" max="100" step="4"><output></output></label>
+    <hr>
+    <div class="row"><span>阅读布局</span><div class="choices" data-pref="layout">
+      <button data-value="scroll">滚动</button><button data-value="single">单页</button><button data-value="double">双页</button>
+    </div></div>
+    <small id="fixedLayout" hidden>当前文件含有独立视图，暂时使用滚动布局。</small>
+    <div class="row"><span>翻页动画</span><div class="choices" data-pref="turn">
+      <button data-value="none">无</button><button data-value="slide">平移</button><button data-value="fade">淡入</button>
+    </div></div>
+    <label class="row adjust"><span>阅读速度</span><input type="range" data-option="speed" min="1" max="10" step="1"><output></output></label>
+    <div class="row"><button id="startAuto" class="secondary" data-icon="play">自动滚动</button><span id="speedHint"></span></div>
+  </section>
+
+  <dialog id="searchBox" class="card">
+    <div class="search-line" data-icon="search">
+      <input type="text" id="searchInput" autocomplete="off" placeholder="搜索标题或正文" aria-label="搜索全库" spellcheck="false">
+      <button class="icon sm" data-close data-icon="x" aria-label="关闭搜索"></button>
+    </div>
+    <div class="search-label" id="searchHint"></div>
+    <div id="results" role="listbox" aria-label="搜索结果"></div>
+    <div class="search-help"><span>↑ ↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span></div>
+  </dialog>
+  <dialog id="settingsBox" class="card">
+    <div class="dialog-heading"><h2>设置</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
+    <div class="choices themes" data-pref="theme"></div>
+    <label class="switch-row"><span>启动时继续上次阅读</span><input type="checkbox" id="resume"></label>
+    <label class="switch-row"><span>悬停预览双链</span><input type="checkbox" id="previewToggle"></label>
+    <div id="systemOptions"></div>
+    <button class="row link-row" id="settingsKeys"><span>键盘快捷键</span><span data-icon="right"></span></button>
+    <div class="privacy"><h3 data-icon="lock">本机记录</h3><p>为了支持全文搜索，页间会在本机建立包含笔记正文的索引。索引、进度、历史和收藏均保存在原笔记库之外。</p>
+      <button id="clearRecords" class="text-btn danger">清除本机记录</button>
+    </div>
+  </dialog>
+  <dialog id="clearBox" class="card">
+    <h2>清除本机记录？</h2>
+    <p>将关闭当前笔记库，删除所有笔记库在本机的搜索索引（含正文）、最近打开记录、收藏、历史和阅读进度，并重置设置。本机的自选封面和阅读批注也将清除。原笔记不会被删除。</p>
+    <div class="actions">
+      <button class="secondary" data-close autofocus>取消</button>
+      <button class="primary destructive" id="confirmClear">确认清除</button>
+    </div>
+  </dialog>
+  <dialog id="keysBox" class="card">
+    <div class="dialog-heading"><h2>键盘快捷键</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
+    <dl>
+      <dt>打开笔记库</dt><dd>Ctrl + O</dd>
+      <dt>搜索全库</dt><dd>Ctrl + K</dd>
+      <dt>页内查找</dt><dd>Ctrl + F</dd>
+      <dt>上一处 / 下一处</dt><dd>Shift + F3 / F3</dd>
+      <dt>后退 / 前进</dt><dd>Alt + ← / →</dd>
+      <dt>收藏或取消收藏</dt><dd>Ctrl + D</dd>
+      <dt>开关文件侧栏</dt><dd>Ctrl + B</dd>
+      <dt>开关大纲与反链</dt><dd>Ctrl + Shift + B</dd>
+      <dt>调整字号 / 恢复字号</dt><dd>Ctrl + − / + / 0</dd>
+      <dt>专注阅读 / 退出</dt><dd>F11 / Esc</dd>
+      <dt>打开书架</dt><dd>Ctrl + Shift + H</dd>
+      <dt>堆叠阅读</dt><dd>Ctrl + Shift + L</dd>
+      <dt>堆叠打开双链</dt><dd>Shift + 单击</dd>
+      <dt>上一章 / 下一章</dt><dd>Ctrl + ← / →</dd>
+      <dt>上一页 / 下一页</dt><dd>Page Up / Down</dd>
+      <dt>自动阅读 / 暂停</dt><dd>Ctrl + J</dd>
+      <dt>查看快捷键</dt><dd>Ctrl + /</dd>
+    </dl>
+  </dialog>
+  <dialog id="choicesBox" class="card">
+    <div class="dialog-heading"><h2>选择同名笔记</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
+    <nav id="candidates" aria-label="同名笔记"></nav>
+  </dialog>
+  <aside id="preview" class="card" hidden>
+    <header data-icon="file"><strong></strong></header>
+    <div class="prose"></div>
+  </aside>
+  <div id="busy" hidden role="status"><i></i><span>正在打开笔记库…</span></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

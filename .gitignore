@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.pdb
+*.log
+TestResults/
+**/PageleafData/
+portable.flag
+*.pfx
+*.p12
+*.key
+*.sqlite*
+**/reader.json
+**/WebView2/
