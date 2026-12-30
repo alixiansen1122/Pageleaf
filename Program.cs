@@ -284,6 +284,15 @@ public sealed partial class ReaderWindow : Window
                     value=ChooseCover();break;
                 case "publish":
                     value=await Publish(data);break;
+                case "importJSON":
+                    var restorePicker=new OpenFileDialog{Title="打开本地 JSON 文件",Filter="JSON|*.json",AddToRecent=false};
+                    value=null;
+                    if(restorePicker.ShowDialog(this)==true){
+                        using var file=File.OpenRead(restorePicker.FileName);
+                        if(file.Length>32*1024*1024)throw new IOException("文件过大，最多支持 32 MiB。");
+                        value=await JsonSerializer.DeserializeAsync<JsonElement>(file);
+                    }
+                    break;
                 case "export":
                     value=Export(ReaderStore.Param(data,"text"));break;
                 case "updates":

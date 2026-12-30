@@ -246,6 +246,12 @@ internal sealed class ReaderStore : IDisposable
         if (current!=null)
         {
             var state=Notes;
+            if(data.TryGetProperty("restoreBookmarks",out var restored)&&restored.ValueKind==JsonValueKind.Array){
+                IEnumerable<string> Valid(JsonElement list)=>list.EnumerateArray().Select(e=>e.GetString()??"").Where(p=>pages.ContainsKey(p));
+                state.Bookmarks=state.Bookmarks.Concat(Valid(restored)).Distinct().Take(50000).ToArray();
+                if(data.TryGetProperty("restoreHistory",out var trail))state.History=state.History.Concat(Valid(trail)).Distinct().Take(300).ToArray();
+                NotifyPeers(new{state.Bookmarks,state.History},true);
+            }
             if(data.TryGetProperty("coverPath",out var coverPath)){
                 var key=coverPath.GetString()??"";var cover=Param(data,"coverValue");
                 if(cover.Length==0)state.Covers.Remove(key);else state.Covers[key]=cover;

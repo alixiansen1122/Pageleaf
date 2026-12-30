@@ -26,6 +26,14 @@
 #atlas main h2{margin-bottom:20px}
 .leaf-panel .atlas-item{background:transparent;padding:14px 8px;border-bottom:1px solid var(--line);font-size:16px}
 .atlas-item small{color:var(--quiet);font-size:13px}
+#records aside button{width:100%;margin-bottom:6px;text-align:left;justify-content:start}
+#records aside input{width:76px}
+#records aside label{display:block;text-align:center;font-size:13px;margin-top:22px}
+#records main h1{margin:10px 0;font:600 38px var(--serif)}
+#records main h3{margin:25px 0 14px}
+.record-bars>div{display:grid;grid-template-columns:92px 1fr 62px;gap:12px;align-items:center;padding:5px;color:var(--quiet);font-size:13px}
+.record-bars b{background:var(--accent);height:10px;border-radius:2px}
+#toolsMenu{overflow-y:auto;max-height:calc(100vh - 80px)}
 @media print{
  body.print-book,html:has(.print-book){display:block!important;overflow:visible;height:auto;background:#fff}
  body.print-book>*:not(#volume){display:none!important}

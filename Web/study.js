@@ -917,6 +917,35 @@
     if(!known(activePath)){activePath='';session=null;model=null;clearRanges();hideToolbar();}
     if(hub.open)renderHub(true);
   });
-  window.study={open,flush};
+  async function mergeArchive(source,added,known){
+    const boundedNumber=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<1e15?n:0;
+    const incoming=initialize(source);
+    for(const mark of incoming.marks){
+      if(!added.includes(mark)||state.marks.some(m=>m.id===mark.id))continue;
+      if(!/^[\w-]{1,100}$/.test(mark.id)||typeof mark.comment!=='string'||!Number.isInteger(mark.start))continue;
+      if(mark.card&&(typeof mark.card.front!=='string'||typeof mark.card.back!=='string'||!Number.isFinite(mark.card.due)))continue;
+      state.marks.push(mark);
+    }
+    for(const [path,item] of Object.entries(incoming.activity)){
+      if(!known.has(path)||!item)continue;
+      const row=state.activity[path]??={ms:0,last:0,progress:0,visits:0};
+      for(const k of ['ms','last','progress','visits'])row[k]=Math.max(row[k]||0,boundedNumber(item[k]));
+    }
+    for(const [key,item] of Object.entries(incoming.days)){
+      if(!/^\d{4}-\d\d-\d\d$/.test(key)||!item)continue;
+      const row=daily(key);
+      for(const k of ['ms','articles','reviewed'])row[k]=Math.max(row[k]||0,boundedNumber(item[k]));
+    }
+    const ids=new Set(state.trail.map(t=>t.sessionId||t.path+'-'+t.start));
+    for(const item of incoming.trail){
+      if(!item||!known.has(item.path)||!Number.isSafeInteger(item.start))continue;
+      const id=item.sessionId||item.path+'-'+item.start;
+      if(ids.has(id))continue;ids.add(id);
+      state.trail.push({path:item.path,start:item.start,end:boundedNumber(item.end),ms:boundedNumber(item.ms),sessionId:String(id)});
+    }
+    state.trail.sort((a,b)=>b.start-a.start);state.trail=state.trail.slice(0,1200);
+    save();paint();
+  }
+  window.study={open,flush,mergeArchive};
   if(window.reader?.vault)bind();
 })();
