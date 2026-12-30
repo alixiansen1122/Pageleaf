@@ -178,6 +178,13 @@ internal sealed class VaultFiles
         return image;
     }
 
+    internal string Fingerprint(string path,long limit)
+    {
+        if(!IsDocument(path)&&!IsImage(path))throw new InvalidDataException();
+        using var stream=Open(path,limit);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+    }
+
     private FileStream Open(string path, long limit)
     {
         if(SingleFile!=null&&!path.Equals(SingleFile,StringComparison.OrdinalIgnoreCase))

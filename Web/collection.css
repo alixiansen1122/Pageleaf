@@ -1,0 +1,14 @@
+#collectionEntry{flex:none;justify-content:start;padding:9px 13px;gap:12px;margin-bottom:10px;font-size:14px;color:var(--body)}
+#sampleLink.muted-sample{display:none}
+#collection aside button{width:100%;text-align:left;justify-content:start;white-space:normal;overflow-wrap:anywhere;border:none}
+.collection-row{display:flex;align-items:center;border-bottom:1px solid var(--line);gap:10px}
+#deskPage .collection-row .atlas-item{display:flex;flex:1;align-items:start;flex-direction:column;white-space:normal;overflow-wrap:anywhere;text-align:left;background:none;border:0}
+#deskPage .collection-row .atlas-item:hover{background:var(--rail)}
+#collection pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;border-left:2px solid var(--accent);background:var(--rail)}
+#entryEditor aside{text-align:center;padding-inline:20px}
+#entryEditor aside button,#entryEditor aside select{margin-top:15px;width:100%}
+#entryEditor p{font-size:13px;color:var(--quiet);overflow-wrap:anywhere}
+#entryEditor .type-row input{width:min(260px,55%);border:1px solid var(--edge);border-radius:6px;background:var(--rail);padding:8px;flex:none}
+#entryEditor .design-preview{width:min(205px,100%);margin:auto}
+#entryEditor .design-preview .jacket{width:100%;aspect-ratio:.72}
+@media(max-height:720px){#librarySide #shelfWork{display:none}}

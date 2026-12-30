@@ -164,7 +164,8 @@
   }
   function invoke(cmd){
     hideTools();
-    if(cmd==='palette')controls.palette();
+    if(cmd==='collection')window.collection.show();
+    else if(cmd==='palette')controls.palette();
     else if(cmd==='toolbar')controls.customize();
     else if(cmd==='bind')window.library.bind(shelf.directory());
     else if(cmd==='atlas')window.atlas().catch(report);

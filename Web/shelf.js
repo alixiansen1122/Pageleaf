@@ -123,7 +123,7 @@
       dir='';section='books';bookContext=null;selected=null;
       $('bookFilter').value='';
       const saved=state();
-      order=['read','name','modified','progress','frequency','created'].includes(saved.order)?saved.order:'read';
+      order=['read','name','modified','progress','frequency','created','manual'].includes(saved.order)?saved.order:'read';
       view=['list','grid','masonry'].includes(saved.view)?saved.view:'grid';
       $('bookOrder').value=order;
       if(v)v.covers={...(v.covers||{})};
@@ -156,18 +156,20 @@
         visits+=Number(ui.vault.study?.activity?.[note.path]?.visits)||0;
       }
       const percent=Math.round(100*total/entries.length);
-      const stateLabel=percent===100?'已读完':percent>0?percent+'%':recent?'已打开':'未读';
+      const info=ui.vault.shelf.catalog?.[desc.path];
+      const stateLabel=info?.status|| (percent===100?'已读完':percent>0?percent+'%':recent?'已打开':'未读');
       return {path:desc.path,title:folder?desc.label:desc.title,entries,latest,rank,folder,visits,created,
         active:recent||entries[0],percent,stateLabel,kind:folder?entries.length+' 章':displayExt(desc.path)};
     }
     function cover(item) {
       const jacket=make('span','jacket'),seed=hash(item.path);
-      const [base,art,ink]=palettes[(seed>>4)&7];
+      const own=ui.vault.shelf.catalog?.[item.path];
+      const [base,art,ink]=palettes[own?.palette>=0?own.palette:(seed>>4)&7];
       jacket.style.setProperty('--base',base);jacket.style.setProperty('--art',art);jacket.style.setProperty('--type',ink);
       jacket.style.setProperty('--aspect',String(.61+(seed%21)/100));
-      const text=make('span','jacket-name',item.title);
+      const text=make('span','jacket-name',own?.caption||item.title);
       text.classList.toggle('long',item.title.length>9);
-      jacket.append(text,illustration(seed),make('span','jacket-detail',item.folder?'目 录  ·  '+item.entries.length:item.kind+'    /    PAGELEAF'));
+      jacket.append(text,illustration(seed+(own?.pattern||0)),make('span','jacket-detail',item.folder?'目 录  ·  '+item.entries.length:item.kind+'    /    PAGELEAF'));
       const {covers,autoCovers}=ui.vault;
       const url=covers?.[item.path]||autoCovers?.[item.path]||autoCovers?.[item.path+'/'];
       if(typeof url==='string'&&url) {
@@ -179,6 +181,14 @@
       }
       attr(jacket,'aria-hidden',true);return jacket;
     }
+    window.refreshShelf=()=>refresh(true);
+    window.coverDesign=(item,caption,palette,pattern)=>{
+      const seed=hash(item.path),[base,art,ink]=palettes[palette>=0?palette:(seed>>4)&7];
+      const jacket=make('span','jacket');
+      for(const [k,val] of Object.entries({base,art,type:ink,aspect:'.72'}))jacket.style.setProperty('--'+k,val);
+      jacket.append(make('span','jacket-name',caption||item.title),illustration(seed+pattern),make('span','jacket-detail','PAGELEAF'));
+      return jacket;
+    };
     function chapterOpen(item,note) {
       $('bookDialog').close();
       bookContext=item.folder?item.path:null;
@@ -188,6 +198,9 @@
       selected=item;
       $('bookPreview').replaceChildren(cover(item));
       $('bookTitle').textContent=item.title;
+      $('editEdition').onclick=()=>window.collection.edit(item,()=>{
+        refresh(true);$('bookDialog').close();
+      });
       $('bookMeta').textContent=item.kind+'  ·  '+item.stateLabel;
       $('resetCover').hidden=!Object.hasOwn(ui.vault.covers,item.path);
       $('readBook').textContent=Number.isFinite(item.rank)?'继续阅读':'开始阅读';
@@ -272,7 +285,7 @@
       const message=$('shelfMessage');message.hidden=visible.length>0;
       if(!message.hidden)message.textContent=q?'没有匹配的书名':section==='saved'?'阅读时按 Ctrl+D 收藏。':section==='recent'?'读过的内容会出现在这里。':'此目录没有可阅读的文件。';
       const resume=$('continueReading'),v=ui.vault,latest=index.get(v.lastPath);
-      resume.hidden=!latest||!v.history.includes(v.lastPath)||section!=='books'||!!dir||!!q;
+      resume.hidden=v.shelf.hideContinue||!latest||!v.history.includes(v.lastPath)||section!=='books'||!!dir||!!q;
       if(!resume.hidden) {
         resume.replaceChildren(icon('book'),make('span','','继续阅读'),make('strong','ellipsis',latest.title),icon('forward'));
         resume.onclick=()=>ui.go(latest.path);
@@ -281,7 +294,9 @@
     }
     function refresh(keep=false) {
       const v=ui.vault;
-      $('welcome').hidden=!!v;shelfBody.hidden=!v;$('shelfSections').hidden=!v;$('shelfWork').hidden=!v;
+      $('collectionEntry').hidden=!v;
+      $('welcome').hidden=!!v;shelfBody.hidden=!v;$('shelfSections').hidden=!v;$('shelfWork').hidden=!v||!!v.shelf.hideWork;
+      $('sampleLink').classList.toggle('muted-sample',!!v?.shelf.hideDemo);
       $('shelfIndex').hidden=!v?.indexing;
       if(!v?.indexing)$('shelfIndex').textContent='正在索引…';
       $('shelfActions').hidden=!v;$('localTag').hidden=!!v;$('sampleLink').hidden=!v;
@@ -302,7 +317,7 @@
       const notes=section==='books'?[...tree.folders.values(),...tree.direct]:(section==='saved'?v.bookmarks:v.history).map(p=>index.get(p)).filter(Boolean);
       currentBooks=notes.map(book);
       currentBooks.sort((a,b)=>{
-        const cmp=order==='read'?a.rank-b.rank:order==='progress'?b.percent-a.percent:order==='modified'?b.latest-a.latest:
+        const cmp=order==='manual'?(v.shelf.catalog?.[a.path]?.rank??99999)-(v.shelf.catalog?.[b.path]?.rank??99999):order==='read'?a.rank-b.rank:order==='progress'?b.percent-a.percent:order==='modified'?b.latest-a.latest:
           order==='created'?b.created-a.created:order==='frequency'?b.visits-a.visits:0;
         return cmp||Number(b.folder)-Number(a.folder)||collator.compare(a.title,b.title);
       });
@@ -337,6 +352,7 @@
       const b=e.target.closest('button');if(!b)return;
       view=b.dataset.view;remember();draw();
     });
+    $('bookOrder').add(new Option('自定顺序','manual'));
     $('bookOrder').onchange=e=>{order=e.target.value;remember();refresh()};
     $('bookFilter').oninput=()=>draw();
     on('moreBooks',()=>append());

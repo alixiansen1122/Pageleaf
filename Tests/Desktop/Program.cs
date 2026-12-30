@@ -88,6 +88,30 @@ class DesktopTest
         await Until("!reader.vault.bookmarks.includes('观测手记.md')","bookmark removal synchronized");
         second.Close();
     }
+    static async Task Editions(){
+        await Click("#appearance");await Click("#typeStudio");
+        await Until("$t('#typeBook .type-sample')","typesetting panel");
+        await Click("#typeBook aside button");
+        await Click("#typeBook header button:first-of-type");
+        await Click("#typeBook footer .primary");
+        await Until("reader.prefs.editions['书斋'] && $t('#paper').classList.contains('ty-indent')","save and apply print preset");
+        await Shot("print");
+        await Click("#resetStyle");
+        await Click("#goHome");await Click("#books .book-more");
+        await Click("#editEdition");
+        await Js("typeTest('#meta-group','天文');$t('#meta-status').value='在读'");
+        await Click("#entryEditor footer .primary");
+        await Until("!$t('#bookDialog').open","local cover and grouping");
+        await Click("#collectionEntry");
+        await Until("$t('#collection .collection-row')","collection catalog");
+        await Js("$t('#collection select').value='书架分组';$t('#collection select').dispatchEvent(new Event('change'))");
+        await Until("$t('#collection aside').innerText.includes('天文')","custom group");
+        await Shot("collection");
+        await Click("#collection footer button:last-child");
+        await Until("$t('#collection main').innerText.includes('重复文件')","duplicate scan");
+        await Click("#deskBack");await Click("#continueReading");
+        await Until("$t('#home').hidden && reader.current.title==='夏季大三角'","resume from collection");
+    }
     static async Task Interface(){
         await Js("""
             window.keyTest=(key,ctrlKey=false,node=document)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey,bubbles:true,cancelable:true}));
@@ -96,7 +120,7 @@ class DesktopTest
             """);
         await Until("$t('#palette').open && $t('#commandList').children.length>20","Ctrl+P command palette");
         await Js("keyTest('ArrowDown',false,$t('#commandQuery'))");
-        await Until("$t('#cmd-atlas').getAttribute('aria-selected')==='true'","command keyboard navigation");
+        await Until("$t('#commandList button:nth-child(2)').getAttribute('aria-selected')==='true'","command keyboard navigation");
         await Shot("palette");
         await Js("typeTest('#commandQuery','地图');keyTest('Enter',false,$t('#commandQuery'))");
         await Until("$t('#desk').dataset.page==='atlas' && $t('#atlas .atlas-item') && $t('#reader').inert && !$t('dialog[open]')","map workspace");
@@ -376,6 +400,7 @@ class DesktopTest
         await Until("$t('#backlinks').children.length>=3 && $t('#outline').children.length>1","backlinks and outline");
         await TabsAndWindows();
         await Shot("reader");
+        await Editions();
         await Interface();
         await ReadingTools();
         await Js("window.atlas()");

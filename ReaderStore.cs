@@ -5,7 +5,7 @@ using Pageleaf.Render;
 
 namespace Pageleaf;
 
-internal sealed class ReaderStore : IDisposable
+internal sealed partial class ReaderStore : IDisposable
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public string BasePath { get; }
@@ -325,6 +325,8 @@ internal sealed class ReaderStore : IDisposable
         if(current==null||renderer==null)throw new InvalidOperationException("请先打开笔记库。");
         switch(method)
         {
+            case "collections":return CollectionRows();
+            case "duplicates":return DuplicateFiles(current);
             case "chapterOrder":
                 var order=new Dictionary<string,int>();
                 foreach(var p in data.GetProperty("paths").EnumerateArray().Take(400)){
