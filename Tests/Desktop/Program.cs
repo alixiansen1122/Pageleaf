@@ -52,6 +52,41 @@ class DesktopTest
         await w.Started.Task.WaitAsync(TimeSpan.FromSeconds(35));
         await Js("window.$t = s=>document.querySelector(s); window.typeTest=(s,q)=>{const n=$t(s);n.value=q;n.dispatchEvent(new Event('input',{bubbles:true}))};");
     }
+    static async Task TabsAndWindows(){
+        await Js("$t('#content a[data-path$=\"织女星.md\"]').dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true}))");
+        await Until("document.querySelectorAll('.page-tab').length===2 && reader.current?.title==='织女星'","link in new tab");
+        await Js("window.desktop.open('观测手记.md')");
+        await Until("reader.current?.title==='观测手记'","third tab");
+        await Click("#pageTabs .page-choose");
+        await Until("reader.current?.title==='夏季大三角' && $t('#back').disabled","independent navigation");
+        await Shot("tabs");
+        await Js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',ctrlKey:true,bubbles:true}))");
+        await Until("reader.current?.title==='织女星'","next tab");
+        await Click(".page-tab.current .page-dismiss");
+        await Until("document.querySelectorAll('.page-tab').length===2","close tab");
+        await Js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'T',ctrlKey:true,shiftKey:true,bubbles:true}))");
+        await Until("reader.current?.title==='织女星'","undo closed tab");
+        await Click("#pageTabs .page-choose");
+        await Until("reader.current?.title==='夏季大三角'","switch back");
+        await Js("$t('.page-tab.current').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}))");
+        await Click("#tabMenu button:nth-of-type(5)");
+        await Until("document.querySelectorAll('.page-tab').length===1","close other tabs");
+        await Js("$t('#left .splitter').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");
+        await Until("reader.prefs.leftWidth>0","resize sidebar");
+        await Click("#resetPanes");
+        await Js("window.desktop.newWindow('观测手记.md')");
+        for(int i=0;i<100 && Application.Current.Windows.Count==1;i++)await Task.Delay(50);
+        var original=w;
+        w=Application.Current.Windows.OfType<ReaderWindow>().Single(x=>x!=original);
+        await w.Started.Task.WaitAsync(TimeSpan.FromSeconds(25));
+        await Until("window.reader?.current?.title==='观测手记'","new window opens requested note");
+        await Click("#bookMark");await Task.Delay(180);
+        var second=w;w=original;
+        await Until("reader.vault.bookmarks.includes('观测手记.md')","bookmark received from second window");
+        await second.Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#bookMark').click()");
+        await Until("!reader.vault.bookmarks.includes('观测手记.md')","bookmark removal synchronized");
+        second.Close();
+    }
     static async Task ReadingTools(){
         await Click("#goHome");
         await Until("!$t('#home').hidden && $t('#books .book-item')","shelf");
@@ -177,6 +212,7 @@ class DesktopTest
         await Click("#openDemo");
         await Until("$t('#content h1')?.textContent.includes('夏季大三角') && $t('#content img')?.naturalWidth>0","note and local image");
         await Until("$t('#backlinks').children.length>=3 && $t('#outline').children.length>1","backlinks and outline");
+        await TabsAndWindows();
         await Shot("reader");
         await ReadingTools();
         await Click("#content a[data-path$='织女星.md']");

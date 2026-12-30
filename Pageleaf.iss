@@ -1,8 +1,8 @@
 #ifndef Payload
-  #define Payload "..\outputs\Pageleaf2\Pageleaf"
+  #define Payload "..\outputs\Pageleaf-1.6\Pageleaf"
 #endif
 #ifndef Destination
-  #define Destination "..\outputs\Pageleaf2"
+  #define Destination "..\outputs\Pageleaf-1.6"
 #endif
 #ifndef RuntimeFile
   #define RuntimeFile "..\tmp\pageleaf-next\WebView2-x64.exe"
@@ -10,7 +10,7 @@
 [Setup]
 AppId={{CDC22101-0A65-42EC-B462-BF65236984DC}
 AppName=页间 Pageleaf
-AppVersion=1.5.0
+AppVersion=1.6.0
 AppPublisher=Pageleaf
 DefaultDirName={localappdata}\Programs\Pageleaf
 DisableDirPage=yes
@@ -28,7 +28,7 @@ UninstallDisplayIcon={app}\Pageleaf.exe
 Uninstallable=not ExtractOnly
 CreateUninstallRegKey=not ExtractOnly
 OutputDir={#Destination}
-OutputBaseFilename=Pageleaf-1.5.0-win-x64-Setup
+OutputBaseFilename=Pageleaf-1.6.0-win-x64-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 CloseApplications=no

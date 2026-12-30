@@ -18,6 +18,7 @@ public static class Program
     public static void Main(string[] args)
     {
         var selected=args.Length==2 && args[0]=="--vault" && Path.IsPathFullyQualified(args[1]) ? args[1]:"";
+        var another=args.Length==1&&args[0]=="--new-window";
         var portable=File.Exists(Path.Combine(AppContext.BaseDirectory,"portable.flag"));
         string data=portable?Path.Combine(AppContext.BaseDirectory,"PageleafData"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Pageleaf");
         string channel="Pageleaf.Reader."+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(data)))[..20];
@@ -26,7 +27,7 @@ public static class Program
             try{
                 using var pipe=new NamedPipeClientStream(".",channel,PipeDirection.Out,PipeOptions.CurrentUserOnly);
                 pipe.Connect(1200);
-                using var writer=new StreamWriter(pipe);writer.WriteLine(selected);
+                using var writer=new StreamWriter(pipe);writer.WriteLine(another?"--new-window":selected);
             }catch(IOException){MessageBox.Show("已有页间窗口在运行。请切换到该窗口打开笔记库。","页间");}
             catch(TimeoutException){MessageBox.Show("请关闭其他版本的页间后重试。","页间");}
             return;
@@ -35,14 +36,15 @@ public static class Program
             var app=new Application();
             var main=new ReaderWindow(data);
             main.Store.InitialRoot=selected;
-            _=main.Listen(channel);
+            if(another)main.Store.Launch=new{shelf=true};
+            _=ReaderWindow.Listen(channel);
             app.Run(main);
         }
         catch(Exception e){MessageBox.Show(e.Message,"页间未能启动",MessageBoxButton.OK,MessageBoxImage.Error);}
     }
 }
 
-public sealed class ReaderWindow : Window
+public sealed partial class ReaderWindow : Window
 {
     internal readonly WebView2 Web=new();
     internal readonly ReaderStore Store;
@@ -56,7 +58,8 @@ public sealed class ReaderWindow : Window
     private const string Policy="default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.pageleaf.invalid; media-src blob: https://assets.pageleaf.invalid; font-src 'self' data: blob:; connect-src 'self' https://assets.pageleaf.invalid; object-src 'none'";
     private readonly Dictionary<string,string> staticFiles;
 
-    public ReaderWindow(string data)
+    public ReaderWindow(string data):this(new ReaderProfile(data),false) {}
+    private ReaderWindow(ReaderProfile group,bool startPrivate)
     {
         Title="页间  ·  Pageleaf";
         Width=Math.Min(1350,SystemParameters.WorkArea.Width*.92);
@@ -65,10 +68,11 @@ public sealed class ReaderWindow : Window
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Background=new SolidColorBrush(Color.FromRgb(247,249,247));
         Content=Web;
-        profile=Path.Combine(data,"BrowserProfile");
-        Store=new ReaderStore(data,(evt,detail)=> {
+        profile=Path.Combine(group.DirectoryPath,"BrowserProfile");
+        InitFrame();
+        Store=new ReaderStore(group,(evt,detail)=> {
             if(!closed)Dispatcher.BeginInvoke(()=>Send(new{ @event=evt,detail }));
-        });
+        },startPrivate);
         var dir=Path.Combine(AppContext.BaseDirectory,"Web");
         staticFiles=Directory.EnumerateFiles(dir,"*",SearchOption.AllDirectories)
             .ToDictionary(file=>Path.GetRelativePath(dir,file).Replace('\\','/'),file=>file,StringComparer.Ordinal);
@@ -88,19 +92,24 @@ public sealed class ReaderWindow : Window
         Closed+=(_,_)=>{closed=true;Store.Dispose();Web.Dispose();};
     }
 
-    internal async Task Listen(string channel)
+    internal static async Task Listen(string channel)
     {
-        while(!closed){
+        while(!Application.Current.Dispatcher.HasShutdownStarted){
             try {
                 using var pipe=new NamedPipeServerStream(channel,PipeDirection.In,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync();
                 using var reader=new StreamReader(pipe);
                 string root=await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3))??"";
-                if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
-                Activate();
+                var list=Application.Current.Windows.OfType<ReaderWindow>().Where(w=>!w.closed).ToArray();
+                var target=list.FirstOrDefault(w=>w.IsActive)??list.LastOrDefault();
+                if(target==null)continue;
+                if(root=="--new-window"){target.NewWindow(target.Store.ActiveRoot);continue;}
+                if(target.WindowState==WindowState.Minimized)target.WindowState=WindowState.Normal;
+                target.Activate();
                 if(root.Length>0 && Path.IsPathFullyQualified(root)){
-                    if(!Started.Task.IsCompleted)Store.InitialRoot=root;
-                    else Send(new{@event="openRoot",detail=new{root}});
+                    if(target.Store.ActiveRoot!=null)target.NewWindow(root);
+                    else if(!target.Started.Task.IsCompleted)target.Store.InitialRoot=root;
+                    else target.Send(new{@event="openRoot",detail=new{root}});
                 }
             }catch(Exception){await Task.Delay(500);}
         }
@@ -118,6 +127,9 @@ public sealed class ReaderWindow : Window
             if(closed)return;
             var core=Web.CoreWebView2;
             var settings=core.Settings;
+            if(backdrop)Web.DefaultBackgroundColor=System.Drawing.Color.Transparent;
+            try{settings.IsNonClientRegionSupportEnabled=true;nativeDrag=settings.IsNonClientRegionSupportEnabled;}
+            catch(NotImplementedException){nativeDrag=false;}
             settings.AreDefaultContextMenusEnabled=false;
             settings.AreBrowserAcceleratorKeysEnabled=false;
             settings.AreDefaultScriptDialogsEnabled=false;
@@ -238,6 +250,10 @@ public sealed class ReaderWindow : Window
             object? value;
             switch(method)
             {
+                case "frame":
+                    FrameTheme(data);value=WindowInfo();break;
+                case "window":
+                    value=WindowCommand(data);break;
                 case "fonts":
                     value=Fonts.SystemFontFamilies.Select(f=>f.FamilyNames.Values.FirstOrDefault(n=>n.Any(c=>c>=0x4e00 && c<=0x9fff))??f.Source).Distinct().OrderBy(s=>s).ToArray();break;
                 case "cover":
@@ -275,6 +291,7 @@ public sealed class ReaderWindow : Window
                     if(!closed)Title=Path.GetFileName(Path.TrimEndingDirectorySeparator(path==":demo:"?"观星笔记":path))+"  ·  页间";
                     break;
                 default:
+                    if(method=="clear")CloseSiblings();
                     value=await Store.CallAsync(method,data);
                     if(method is "clear" or "home")Title="页间  ·  Pageleaf";
                     if(method=="clear"&&!closed)await Web.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);
@@ -322,12 +339,13 @@ public sealed class ReaderWindow : Window
         if(state==full)return;
         full=state;
         if(state){
-            savedState=WindowState;WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;
+            savedState=WindowState;WindowState=WindowState.Normal;WindowChromeOff();WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;
         }else{
             WindowState=WindowState.Normal;WindowStyle=WindowStyle.SingleBorderWindow;ResizeMode=ResizeMode.CanResize;
-            WindowState=savedState;
+            ConfigureFrame();WindowState=savedState;
         }
-        Web.Focus();
+        FrameState();Web.Focus();
     }
+    private void WindowChromeOff()=>System.Windows.Shell.WindowChrome.SetWindowChrome(this,null);
 }

@@ -10,6 +10,8 @@
     return node;
   };
   const shapes = {
+    window:'M4 16H3V4h13v2M8 9h13v11H8ZM12 14h5m-2.5-2.5v5',
+    pin:'m15 3 6 6-3 1-4 5-1 4-8-8 4-1 5-4ZM9 15l-6 6',
     network:'M5 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM14 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM7 12l5-4m3 1 2 6m-9 0 7 3',
     local:'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM12 3v6m0 6v6M3 7l6 4m6 2 6 4M3 17l6-4m6-2 6-4',
     pen:'M4 17 17 4q1-1 2 0l2 2q1 1 0 2L8 21H4ZM14 7l4 4M13 21h8',
@@ -59,7 +61,7 @@
     const button=el('button','',title);button.dataset.value=key;button.setAttribute('aria-label',title);box.append(button);
   }
   const styleDefaults={theme:'light',font:'sans',customFont:'',size:18,line:1.85,width:720,margin:40,paragraph:1,layout:'scroll',turn:'slide',speed:4};
-  const defaults={...styleDefaults,resume:true,preview:true,left:true,right:true};
+  const defaults={...styleDefaults,resume:true,preview:true,left:true,right:true,restoreTabs:true,reduceMotion:false,quietTools:false,leftWidth:0,rightWidth:0};
   const bounded=(x,a,b)=>Math.min(b,Math.max(a,x));
   let prefs={...defaults}, vault=null, current=null, recent=[], files=new Map();
   let opened=new Set(), back=[], forward=[], tab='files', loading=false, noteId=0;
@@ -96,6 +98,29 @@
   };
   const shelf=window.createShelf(ui),pager=window.createReading(ui),stack=window.createStack(ui);
 
+  const desktop=window.desktop=window.createDesktop(ui,{
+    loading:()=>loading,file:path=>files.get(path),
+    toggleShelf:()=>shelf.isActive()&&current?showReader():showShelf(),
+    capture:()=>({position:snapshot(),back,forward,stack:stack.capture(),chapter:shelf.chapter()}),
+    async switchTab(t,activate){
+      dismiss();pager.stop();persistPosition();
+      if(t.path)return navigate(t.path,{position:t.position,anchor:t.anchor,switchTab:t,activate});
+      noteId++;back=[];forward=[];stack.disable();activate();
+      empty('从书架选择一篇内容','按 Ctrl+K 搜索全库。');
+      showShelf();
+    }
+  });
+  window.addEventListener('profileChanged',e=>{
+    if(!vault||vault.root.toLowerCase()!==e.detail.root.toLowerCase())return;
+    const change=e.detail.change;
+    if(change.bookmarks){vault.bookmarks=change.bookmarks;navState();if(tab==='bookmarks')renderTree()}
+    if(change.history){vault.history=change.history;if(tab==='history')renderTree()}
+    if(change.coverPath!=null){
+      if(change.coverValue)Object.defineProperty(vault.covers,change.coverPath,{value:change.coverValue,writable:true,configurable:true,enumerable:true});
+      else delete vault.covers[change.coverPath];
+    }
+    if(shelf.isActive()&&(change.bookmarks||change.history||change.coverPath!=null))shelf.refresh(true);
+  });
   function showShelf(){
     if(!vault||loading)return;
     dismiss();if(focusMode)setFocus(false);
@@ -162,7 +187,8 @@
   const rangeFields=all('[data-option]');
   function usePrefs(raw={}) {
     prefs={...defaults};
-    for(const k of ['resume','preview','left','right'])if(typeof raw[k]==='boolean')prefs[k]=raw[k];
+    for(const side of ['leftWidth','rightWidth'])if(Number.isFinite(raw[side])&&raw[side])prefs[side]=bounded(raw[side],186,440);
+    for(const k of ['resume','preview','left','right','quietTools','reduceMotion','restoreTabs'])if(typeof raw[k]==='boolean')prefs[k]=raw[k];
     for(const k of ['theme','font','layout','turn']) {
       if(all('[data-pref="'+k+'"] button').some(b=>b.dataset.value===raw[k]))prefs[k]=raw[k];
     }
@@ -202,7 +228,7 @@
     }
     $('resume').checked=prefs.resume;$('previewToggle').checked=prefs.preview;
     if(current)pager.sync();
-    pager.updateAuto();
+    pager.updateAuto();desktop.sync();
   }
   function updateStyle(values,slow=false) {
     const fraction=progress();
@@ -271,7 +297,7 @@
     treeRoot=treeSpace=null;treeRows=[];results=[];restore=null;positionDirty=false;
     for(const id of ['tree','content','outline','backlinks','breadcrumb','results','recentList','candidates'])$(id).replaceChildren();
     $('searchInput').value='';$('vaultName').textContent='';$('switchVault').title='切换笔记库';
-    $('reader').hidden=true;$('home').hidden=false;
+    $('reader').hidden=true;$('home').hidden=false;desktop.reset(null);
     document.body.classList.add('shelf-on');shelf.reconcile();
     emit('shelfVisibility',{open:true});
   }
@@ -294,8 +320,9 @@
     }catch(e){report(e);if(vault){emit('readerVault');if(current)emit('readerNote',current)}}
     finally{setLoading(false)}
   }
-  async function openVault(root='',asShelf=false) {
+  async function openVault(root='',asShelf=false,launch=null) {
     if(loading)return;
+    desktop.capture();desktop.persist();
     setLoading(true);pager.stop();pendingScan=null;
     dismiss();persistPosition();noteId++;
     const old=vault;
@@ -309,13 +336,17 @@
       vault=data;current=null;restore=null;positionDirty=false;opened.clear();back=[];forward=[];tab='files';
       $('reader').hidden=false;$('vaultName').textContent=data.name;$('switchVault').title=data.root+' · 切换笔记库';
       setFiles(data.files);layout();shelf.reconcile();emit('readerVault',data);
-      const path=files.has(data.lastPath)?data.lastPath:data.files[0]?.path;
-      const beginShelf=asShelf||(!data.lastPath&&root!==':demo:')||!path;
+      const restored=desktop.reset(data,!asShelf&&!launch&&prefs.resume);
+      const wanted=launch?.path||restored.path||data.lastPath;
+      const path=files.has(wanted)?wanted:data.files[0]?.path;
+      const beginShelf=asShelf||launch?.shelf||(!wanted&&root!==':demo:')||!path;
+      if(!beginShelf&&restored.format!=null)vault.positions[':format:'+path]=restored.format;
       if(beginShelf){
         empty('从书架选择一篇内容',data.indexing?'正在建立本地索引。':'也可以用 Ctrl+K 搜索全库。');
         $('home').hidden=false;document.body.classList.add('shelf-on');emit('shelfVisibility',{open:true});return;
       }
-      try {await navigate(path,{initial:true})}
+      const position=Number.isFinite(launch?.ratio)?{ratio:launch.ratio}:restored.position;
+      try {await navigate(path,{initial:true,position,anchor:launch?.anchor||''})}
       catch(e){showReader();empty('无法打开此文件',e.message)}
     }catch(e){report(e)}finally{
       $('busy').hidden=true;setLoading(false);
@@ -452,7 +483,7 @@
     if(!current||!vault||!positionDirty)return;
     const path=current.path;
     vault.positions[path]=visibleProgress();positionDirty=false;
-    save({positions:{[path]:vault.positions[path]}});
+    save({positions:{[path]:vault.positions[path]}});desktop.persist();
   }
   function updateReading() {
     if(!vault)return;
@@ -544,7 +575,7 @@
     if(!current)return;
     const path=current.path,marked=vault.bookmarks.includes(path);
     vault.bookmarks=marked?vault.bookmarks.filter(p=>p!==path):[path,...vault.bookmarks];
-    save({bookmarks:vault.bookmarks});navState();
+    save({bookmarkPath:path,marked:!marked});navState();
     if(tab==='bookmarks')renderTree();
     toast(marked?'已取消收藏':'已加入收藏');
   }
@@ -601,20 +632,26 @@
     if(epoch!==noteId||!vault)return;
     const previous=snapshot();
     persistPosition();hidePreview();closeFind();hideStyle();
-    if(opts.fromStack){
+    if(opts.switchTab){
+      const t=opts.switchTab;
+      opts.activate();back=t.back;forward=t.forward;
+      if(t.format!=null)vault.positions[':format:'+path]=t.format;
+      shelf.chapter(t.chapter??null);
+    }else if(opts.fromStack){
       const from=opts.fromStack==='back'?back:forward,to=from===back?forward:back;
       from.pop();if(previous)to.push(previous);
     }else if(!opts.refresh&&previous&&(previous.path!==note.path||opts.anchor)){
       back.push(previous);if(back.length>300)back.shift();forward=[];
     }
-    stack.before(note,opts,previous?.ratio||0);
+    if(opts.switchTab)stack.restore(opts.switchTab.stack);
+    else stack.before(note,opts,previous?.ratio||0);
     overlay='';layout();current=note;restore=null;positionDirty=false;
     if(!opts.refresh||!shelf.isActive())showReader();
     renderNote(note);stack.after();pager.sync();pager.updateAuto();shelf.syncChapter();
     if(!opts.refresh){
       vault.history=[note.path,...vault.history.filter(p=>p!==note.path)].slice(0,300);
       vault.lastPath=note.path;
-      save({lastPath:note.path,history:vault.history});
+      save({lastPath:note.path});
     }
     revealPath(note.path);renderTree(true);navState();
     const isPdf=/\.pdf$/i.test(note.path)&&!!opts.anchor&&!!window.formatJump;
@@ -924,7 +961,7 @@
       const init=await window.api('init');
       recent=init.recent||[];usePrefs(init.settings);
       showHome();
-      if(prefs.resume&&init.lastRoot)await openVault(init.lastRoot);
+      if(prefs.resume&&init.lastRoot)await openVault(init.lastRoot,false,init.launch);
     }catch(e){showHome();report(e)}
   }
   start();

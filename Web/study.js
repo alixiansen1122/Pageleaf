@@ -72,15 +72,71 @@
       trail:Array.isArray(source.trail)?source.trail:[], recommendation:source.recommendation||null
     };
   }
+  // Save only local edits so another window's notes and reading time survive a late flush.
+  let baseline=null;
+  function differences(before,after) {
+    const patch={}, same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    for(const field of ['activity','days']){
+      const rows=Object.create(null);
+      for(const [key,row] of Object.entries(after[field])){
+        const prior=before[field][key]||{};
+        if(same(row,prior))continue;
+        const delta=rows[key]={};
+        for(const [k,n] of Object.entries(row))if(n!==prior[k])
+          delta[k]=['last','progress'].includes(k)?n:n-(prior[k]||0);
+      }
+      if(Object.keys(rows).length)patch[field]=rows;
+    }
+    const old=new Map(before.marks.map(m=>[m.id,m])),marks=Object.create(null);
+    for(const m of after.marks){
+      if(!same(m,old.get(m.id)))marks[m.id]=m;
+      old.delete(m.id);
+    }
+    for(const id of old.keys())marks[id]=null;
+    if(Object.keys(marks).length)patch.marks=marks;
+    const visits=new Map(before.trail.map(v=>[v.sessionId,v]));
+    const edits=after.trail.filter(v=>v.sessionId&&!same(v,visits.get(v.sessionId)));
+    if(edits.length)patch.trail=edits;
+    if(!same(after.recommendation,before.recommendation))patch.recommendation=after.recommendation;
+    return patch;
+  }
+  function applyPeer(target,patch){
+    for(const field of ['activity','days']){
+      for(const [key,delta] of Object.entries(patch[field]||{})){
+        const row=target[field][key]??=(field==='days'?{articles:0,ms:0,reviewed:0}:{last:0,ms:0,visits:0,progress:0});
+        for(const [k,n] of Object.entries(delta))row[k]=['last','progress'].includes(k)?Math.max(row[k]||0,n):Math.max(0,(row[k]||0)+n);
+      }
+    }
+    for(const [id,m] of Object.entries(patch.marks||{})){
+      target.marks=target.marks.filter(item=>item.id!==id);
+      if(m)target.marks.unshift(structuredClone(m));
+    }
+    if(patch.trail){
+      const ids=new Set(patch.trail.map(v=>v.sessionId));
+      target.trail=[...structuredClone(patch.trail),...target.trail.filter(v=>!ids.has(v.sessionId))]
+        .sort((a,b)=>b.start-a.start).slice(0,1200);
+    }
+    if(patch.recommendation)target.recommendation=structuredClone(patch.recommendation);
+  }
+  window.addEventListener('profileChanged',e=>{
+    const patch=e.detail.change?.studyPatch;
+    if(!patch||!state||!vault||e.detail.root.toLowerCase()!==vault.root.toLowerCase())return;
+    applyPeer(state,patch);applyPeer(baseline,patch);
+    if(patch.marks)paint();
+    if(hub.open&&!edit.open)renderHub(true);
+  });
   function flush() {
     clearTimeout(saveTimer);saveTimer=0;
     if(!dirty||!state||!vault)return;
     dirty=false;
-    const saving=state;
-    window.api('save',{study:saving,studyRoot:vault.root}).then(ok=>{
+    const saving=state,previous=baseline,patch=differences(previous,state);
+    if(!Object.keys(patch).length)return;
+    const saved=baseline=structuredClone(state);
+    window.api('save',{studyPatch:patch,studyRoot:vault.root}).then(ok=>{
       if(ok===false)throw new Error('未找到这个笔记库对应的本机记录。');
     }).catch(e=>{
       if(state!==saving)return;
+      if(baseline===saved)baseline=previous;
       dirty=true;notify(e?.message||'未能保存，请在关闭前重试。');
     });
   }
@@ -133,7 +189,7 @@
       if(session)pulse(true);
       activePath=path;lastPulse=lastInput=Date.now();
       const item=touch(lastPulse);item.visits++;
-      session={path,start:lastPulse,end:lastPulse,ms:0};
+      session={sessionId:idOf(),path,start:lastPulse,end:lastPulse,ms:0};
       state.trail.unshift(session);if(state.trail.length>1200)state.trail.length=1200;
       save(false);
     }
@@ -806,7 +862,7 @@
     clearTimeout(saveTimer);clearTimeout(reviewTimer);saveTimer=reviewTimer=0;
     dirty=false;pending=undo=reattach=session=model=null;
     query=activePath=activeCard='';filter=type='all';statTab='trail';flipped=false;
-    state=vault=null;files.clear();clearRanges();hideToolbar();
+    state=vault=baseline=null;files.clear();clearRanges();hideToolbar();
     if(hub.open)hub.close();if(edit.open)edit.close();
     main.replaceChildren();toolbar.replaceChildren();edit.replaceChildren();
   }
@@ -814,7 +870,7 @@
     const next=window.reader?.vault;
     if(!next)return;
     if(next!==vault){
-      reset();vault=next;state=initialize(vault.study);vault.study=state;
+      reset();vault=next;state=initialize(vault.study);vault.study=state;baseline=structuredClone(state);
     }
     files=new Map((vault.files||[]).map(n=>[n.path,n]));
   }

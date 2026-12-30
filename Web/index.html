@@ -22,6 +22,8 @@
   <script defer src="system.js"></script>
   <script defer src="shelf.js"></script>
   <script defer src="reader-layout.js"></script>
+  <link rel="stylesheet" href="desktop.css">
+  <script defer src="desktop.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -38,6 +40,23 @@
       </symbol>
     </defs>
   </svg>
+
+  <header id="caption" aria-label="标签与窗口">
+    <button id="windowBrand" aria-label="书架" title="书架 · Ctrl+Shift+H"><svg aria-hidden="true"><use href="#leaf"/></svg></button>
+    <span id="windowName">页间</span>
+    <div id="pageTabs" role="tablist" aria-label="阅读标签"></div>
+    <button id="newTab" data-icon="plus" class="cap-action" title="新建标签页 (Ctrl+T)" aria-label="新建标签页" hidden></button>
+    <button id="tabList" data-icon="down" class="cap-action" title="标签页列表" aria-label="标签页列表" hidden></button>
+    <div id="dragArea"><span id="sessionHint"></span></div>
+    <button id="newWindow" class="cap-action" data-icon="window" title="新建窗口 (Ctrl+N)" aria-label="新建窗口"></button>
+    <button id="onTop" class="cap-action" data-icon="pin" title="窗口置顶" aria-pressed="false" aria-label="窗口置顶"></button>
+    <div id="windowActions">
+      <button id="winMin" title="最小化" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+      <button id="winMax" title="最大化" aria-label="最大化"><svg viewBox="0 0 12 12"><path class="cap-max" d="M1.5 1.5h9v9h-9Z"/><path class="cap-restore" d="M3.5 3.5v-2h7v7h-2m-7-5h7v7h-7Z"/></svg></button>
+      <button id="winClose" title="关闭窗口" aria-label="关闭窗口"><svg viewBox="0 0 12 12"><path d="m1 1 10 10m0-10L1 11"/></svg></button>
+    </div>
+  </header>
+  <section id="tabMenu" class="card" aria-label="标签操作" hidden></section>
 
   <main id="home" hidden>
     <aside id="librarySide">
@@ -163,7 +182,7 @@
 
   <main id="reader" hidden>
     <header class="topbar">
-      <button id="goHome" title="我的书架 (Ctrl+Shift+H)" aria-label="我的书架"><svg aria-hidden="true"><use href="#leaf"/></svg></button>
+      <button id="goHome" class="icon" data-icon="library" title="我的书架 (Ctrl+Shift+H)" aria-label="我的书架"></button>
       <button id="toggleLeft" class="icon" data-icon="panel" title="文件侧栏 (Ctrl+B)" aria-label="文件侧栏"></button>
       <span class="divider"></span>
       <button id="back" class="icon" data-icon="back" title="后退 (Alt+←)" aria-label="后退" disabled></button>
@@ -182,6 +201,7 @@
     <nav id="trailTabs" hidden aria-label="堆叠笔记"></nav>
     <div id="workspace">
       <aside id="left" aria-label="笔记库">
+        <div role="separator" class="splitter" data-side="left" tabindex="0" aria-orientation="vertical" aria-label="调整侧栏宽度"></div>
         <div class="vault-heading">
           <button id="switchVault" title="切换笔记库" data-icon="library"><span id="vaultName"></span></button>
           <button id="openSettings" class="icon" data-icon="settings" title="设置" aria-label="设置"></button>
@@ -235,6 +255,7 @@
         </section>
       </div>
       <aside id="right" aria-label="笔记导航">
+        <div role="separator" class="splitter" data-side="right" tabindex="0" aria-orientation="vertical" aria-label="调整侧栏宽度"></div>
         <section class="toc">
           <h2 data-icon="list">大纲
             <button id="graphLocal" class="icon sm" data-icon="local" title="局部图谱" aria-label="局部图谱"></button>
@@ -299,6 +320,10 @@
     <div class="choices themes" data-pref="theme"></div>
     <label class="switch-row"><span>启动时继续上次阅读</span><input type="checkbox" id="resume"></label>
     <label class="switch-row"><span>悬停预览双链</span><input type="checkbox" id="previewToggle"></label>
+    <label class="switch-row"><span>重启时恢复阅读标签</span><input type="checkbox" id="restoreTabs" checked></label>
+    <label class="switch-row"><span>静读时自动隐藏工具栏</span><input type="checkbox" id="quietTools"></label>
+    <label class="switch-row"><span>减少界面动效</span><input type="checkbox" id="reduceMotion"></label>
+    <button type="button" class="row link-row" id="resetPanes"><span>恢复默认侧栏宽度</span><span data-icon="panel"></span></button>
     <div id="systemOptions"></div>
     <button class="row link-row" id="settingsKeys"><span>键盘快捷键</span><span data-icon="right"></span></button>
     <div class="privacy"><h3 data-icon="lock">本机记录</h3><p>为了支持全文搜索，页间会在本机建立包含笔记正文的索引。索引、进度、历史和收藏均保存在原笔记库之外。</p>
@@ -307,7 +332,7 @@
   </dialog>
   <dialog id="clearBox" class="card">
     <h2>清除本机记录？</h2>
-    <p>将关闭当前笔记库，删除所有笔记库在本机的搜索索引（含正文）、最近打开记录、收藏、历史和阅读进度，并重置设置。本机的自选封面和阅读批注也将清除。原笔记不会被删除。</p>
+    <p>将关闭其他页间窗口及当前笔记库，删除所有笔记库在本机的搜索索引（含正文）、最近打开记录、收藏、历史和阅读进度，并重置设置。本机的自选封面和阅读批注也将清除。原笔记不会被删除。</p>
     <div class="actions">
       <button class="secondary" data-close autofocus>取消</button>
       <button class="primary destructive" id="confirmClear">确认清除</button>
@@ -316,6 +341,11 @@
   <dialog id="keysBox" class="card">
     <div class="dialog-heading"><h2>键盘快捷键</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
     <dl>
+      <dt>新标签 / 关闭标签</dt><dd>Ctrl + T / W</dd>
+      <dt>上一个 / 下一个标签</dt><dd>Ctrl + (Shift +) Tab</dd>
+      <dt>重开关闭的标签</dt><dd>Ctrl + Shift + T</dd>
+      <dt>在新标签打开</dt><dd>Ctrl + 单击 / 中键</dd>
+      <dt>新窗口 / 在新窗口阅读</dt><dd>Ctrl + N / Ctrl + Shift + N</dd>
       <dt>打开笔记库</dt><dd>Ctrl + O</dd>
       <dt>搜索全库</dt><dd>Ctrl + K</dd>
       <dt>页内查找</dt><dd>Ctrl + F</dd>

@@ -1,0 +1,91 @@
+/* The area between the tabs and the window commands belongs to the operating system. */
+body{--caption:43px;--cap-fill:color-mix(in srgb,var(--rail),var(--edge) 32%)}
+body.mica{background:transparent}
+#caption{height:var(--caption);display:flex;align-items:center;gap:2px;padding-left:7px;position:relative;
+  z-index:9;background:var(--cap-fill);color:var(--body);font-size:13px}
+.mica #caption{background:color-mix(in srgb,var(--cap-fill) 85%,transparent)}
+#windowBrand,#caption .cap-action{flex:none;width:31px;height:30px;border-radius:6px}
+#windowBrand{margin-right:6px}
+#windowBrand svg{width:23px;height:23px}
+#windowName{font-size:14px;letter-spacing:.07em;color:var(--ink);font-weight:600}
+#windowBrand:hover,#caption .cap-action:hover,#windowActions button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+#caption .glyph{width:16px;height:16px;stroke-width:1.6}
+#caption #onTop[aria-pressed=true]{color:var(--active);background:var(--paper)}
+#dragArea{flex:1 1 auto;min-width:52px;align-self:stretch;app-region:drag;-webkit-app-region:drag;
+  display:flex;align-items:center;justify-content:flex-end;overflow:hidden}
+#sessionHint{padding:0 8px;white-space:nowrap;font-size:12px;color:var(--active)}
+#windowActions{display:flex;align-self:stretch;flex:none;margin-left:6px}
+#windowActions button{width:46px;border-radius:0}
+#windowActions svg{width:12px;height:12px;stroke:currentColor;stroke-width:1;fill:none}
+#windowActions #winClose:hover{background:#c42b1c;color:white}
+.win-max .cap-max,body:not(.win-max) .cap-restore{display:none}
+#pageTabs{display:flex;flex:0 1 auto;max-width:calc(100% - 363px);margin-right:3px;align-items:end;height:100%;
+  overflow:auto hidden;scrollbar-width:none;gap:3px}
+#pageTabs:empty{display:none}
+.page-tab{display:flex;position:relative;align-items:center;gap:2px;width:clamp(153px,15.7vw,220px);
+  flex:0 1 auto;min-width:104px;height:35px;border-radius:8px 8px 0 0;transition:background .14s;padding:0 6px 0 0}
+.page-tab.current{background:var(--paper);color:var(--ink);font-weight:600}
+.page-tab:not(.current):hover{background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.page-tab:not(.current):not(:hover)+.page-tab:not(.current):not(:hover):before{
+  content:"";position:absolute;left:-2px;height:17px;border-left:1px solid color-mix(in srgb,var(--ink) 17%,transparent)}
+.page-choose{flex:1;min-width:0;height:100%;padding:0 0 0 12px;justify-content:flex-start;gap:9px}
+#pageTabs .page-choose,#pageTabs .page-choose:hover{color:inherit;background:transparent}
+.page-choose span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-choose .glyph{flex:none;color:var(--quiet)}
+.current .page-choose .glyph{color:var(--accent)}
+.page-dismiss{flex:none;border-radius:5px;width:22px;height:22px;color:var(--quiet)}
+#caption .page-dismiss .glyph{width:14px;height:14px}
+#caption .page-dismiss:hover{background:var(--hover);color:var(--ink)}
+.page-tab.dragging{opacity:.5}
+.page-tab[data-drop=before]{box-shadow:inset 2px 0 var(--accent)}
+.page-tab[data-drop=after]{box-shadow:inset -2px 0 var(--accent)}
+#tabMenu{position:fixed;z-index:55;max-height:min(65vh,465px);overflow:auto;min-width:235px;max-width:360px;
+  border-radius:10px;background:var(--paper);padding:6px;box-shadow:var(--shadow)}
+#tabMenu button{width:100%;height:35px;padding:0 10px;gap:10px;justify-content:flex-start;font-size:13px}
+#tabMenu button span{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#tabMenu button.selected{color:var(--active);background:var(--select)}
+#tabMenu .glyph{width:16px;height:16px;flex:none}
+#tabMenu hr{margin:5px 8px;border:0;border-top:1px solid var(--line)}
+#tabMenu kbd{font:12px var(--ui);color:var(--quiet)}
+body.focus-mode{--caption:0px}
+body.focus-mode #caption{display:none}
+#reader,#home{height:calc(100% - var(--caption))}
+#reader{background:var(--paper)}
+#home{top:var(--caption)}
+#stylePanel{top:calc(43px + var(--caption));max-height:calc(100vh - 54px - var(--caption))}
+#goHome{margin:0;width:32px;height:32px}
+#goHome svg{width:18px;height:18px}
+.topbar{min-height:45px;padding:0 12px;gap:4px;background:var(--paper)}
+.topbar .icon{color:var(--body)}
+#breadcrumb{justify-content:flex-start;color:var(--quiet);margin-left:11px}
+#breadcrumb strong{color:var(--body);font-weight:450}
+#reader:not(.fly-left) #left{width:min(30vw,var(--left-width,clamp(228px,19vw,280px)))}
+#reader:not(.fly-right) #right{width:min(27vw,var(--right-width,clamp(204px,17vw,258px)))}
+.splitter{position:absolute;z-index:5;top:0;bottom:0;width:7px;cursor:col-resize;touch-action:none;outline:0}
+#left .splitter{right:-4px}
+#right .splitter{left:-4px}
+#reader.fly-left #left .splitter,#reader.fly-right #right .splitter{display:none}
+.splitter:after{content:"";position:absolute;inset:0 2px;background:var(--accent);opacity:0;transition:opacity .14s}
+.splitter:is(:focus-visible,:active,:hover):after{opacity:.55}
+.sizing *{cursor:col-resize!important;user-select:none!important}
+#left .vault-heading{padding-top:4px}
+#content.prose{line-break:strict;hanging-punctuation:allow-end;text-autospace:normal}
+#content.prose h1{letter-spacing:.015em;line-height:1.4}
+#content.prose h2{letter-spacing:.012em}
+#reader .read-foot{font-variant-numeric:tabular-nums}
+#reader .nav-item{border-radius:6px}
+#librarySide .brand svg{display:none}
+#librarySide .brand{font-size:23px;letter-spacing:.1em;height:81px}
+#librarySide .brand span{font-size:13px;letter-spacing:.035em;color:var(--quiet)}
+#librarySide{background:var(--rail)}
+#reader .topbar,#reader .read-foot,#reader .aside-tools{transition:opacity .26s}
+.reading-quiet #reader :is(.topbar,.read-foot,.aside-tools):not(:hover,:focus-within){opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.low-motion) .page-tab.current{animation:capReveal .16s ease-out}
+  body:not(.low-motion) :is(#tabMenu,#stylePanel,#toolsMenu):not([hidden]){animation:menuReveal .13s ease-out}
+}
+@keyframes capReveal{from{background:var(--rail)}}
+@keyframes menuReveal{from{opacity:.55;transform:translateY(-3px)}}
+.low-motion *,.low-motion *:before,.low-motion *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+@media(max-width:900px){#pageTabs{max-width:calc(100% - 328px)}#windowActions button{width:41px}#dragArea{min-width:35px}}
+@media(forced-colors:active){.page-tab.current{outline:1px solid Highlight;outline-offset:-2px}}

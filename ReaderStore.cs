@@ -13,20 +13,23 @@ internal sealed class ReaderStore : IDisposable
     private string IndexDir => Path.Combine(BasePath,"Search");
     private string StateFile => Path.Combine(BasePath,"reader.json");
     private readonly Action<string,object> send;
-    private readonly SemaphoreSlim gate = new(1,1);
+    internal readonly ReaderProfile Profile;
+    private SemaphoreSlim gate => Profile.Gate;
     private readonly CancellationTokenSource ending = new();
-    private Preferences preferences;
-    private Preferences? savedSession;
+    private Preferences preferences => privateSession??Profile.Data;
+    private Preferences? privateSession;
+    internal object? Launch {get;set;}
     private CancellationTokenSource? indexLifetime;
     private Task? firstIndex;
     private readonly Dictionary<string,(long modified,string? target)> coverMemo=new(StringComparer.OrdinalIgnoreCase);
-    private bool Private => savedSession!=null;
+    private bool Private => privateSession!=null;
     internal bool PrivateActive => Private;
     internal string? ActiveRoot => openPath;
     internal bool ProtectedDestination(string path) =>
         InDirectory(path,BasePath) || InDirectory(path,AppContext.BaseDirectory) ||
         (openPath!=null && InDirectory(path,openPath)) ||
-        preferences.Recent.Concat(savedSession?.Recent??[]).Any(root=>InDirectory(path,root));
+        Profile.Stores.Keys.Any(s=>s.ActiveRoot!=null&&InDirectory(path,s.ActiveRoot)) ||
+        preferences.Recent.Concat(Profile.Data.Recent).Any(root=>InDirectory(path,root));
     private FileSystemWatcher? watcher;
     private System.Threading.Timer? debounce;
     private Vault? current;
@@ -54,21 +57,22 @@ internal sealed class ReaderStore : IDisposable
         public JsonObject Study {get;set;}=new();
         public JsonObject Shelf {get;set;}=new();
         public JsonObject Covers {get;set;}=new();
+        public JsonObject Workspace {get;set;}=new();
     }
 
-    public ReaderStore(string directory, Action<string,object> post)
+    internal ReaderStore(ReaderProfile profile, Action<string,object> post, bool startPrivate=false)
     {
-        BasePath=Path.GetFullPath(directory);
-        send=post;
-        Directory.CreateDirectory(BasePath);
-        preferences=new();
-        if(File.Exists(StateFile))
-        {
-            try { preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(StateFile),Json) ?? new(); }
-            catch(JsonException){ /* Keep a malformed file for manual recovery. */
-                File.Move(StateFile,StateFile+"."+DateTimeOffset.Now.ToUnixTimeMilliseconds()+".bad");
-            }
-        }
+        BasePath=profile.DirectoryPath;Profile=profile;send=post;
+        if(startPrivate)privateSession=new(){Settings=profile.Data.Settings.DeepClone().AsObject(),CustomCss=profile.Data.CustomCss};
+        Profile.Stores.TryAdd(this,0);
+    }
+
+    private void NotifyPeers(object change, bool includeSelf=false)
+    {
+        if(Private||current==null)return;
+        foreach(var peer in Profile.Stores.Keys)
+            if((includeSelf||peer!=this)&&!peer.Private&&string.Equals(peer.ActiveRoot,current.Root,StringComparison.OrdinalIgnoreCase))
+                peer.send("profileChanged",new {root=current.Root,change});
     }
 
     private void WriteState()
@@ -183,8 +187,8 @@ internal sealed class ReaderStore : IDisposable
         var state=Notes;
         if(v.Root.Equals(demo,StringComparison.OrdinalIgnoreCase)&&state.LastPath.Length==0)state.LastPath="夏季大三角.md";
         WriteState();
-        return new {root=v.Root,name=DisplayName(v.Root),files=v.Files(),state.Bookmarks,state.History,state.Positions,state.LastPath,
-            state.Study,state.Covers,state.Shelf,indexing=defer,autoCovers=defer?new Dictionary<string,string>():Covers(v)};
+        return new {root=v.Root,name=DisplayName(v.Root),files=v.Files(),state.Bookmarks,state.History,positions=new Dictionary<string,double>(state.Positions),state.LastPath,
+            workspace=state.Workspace.DeepClone(),study=state.Study.DeepClone(),covers=state.Covers.DeepClone(),shelf=state.Shelf.DeepClone(),indexing=defer,autoCovers=defer?new Dictionary<string,string>():Covers(v)};
     }
 
     private async Task AfterInitial(Vault v,Task job,CancellationToken token){
@@ -219,30 +223,43 @@ internal sealed class ReaderStore : IDisposable
     private bool Save(JsonElement data)
     {
         if(data.TryGetProperty("css",out var css)&&css.ValueKind==JsonValueKind.String)preferences.CustomCss=css.GetString()??"";
-        if(data.TryGetProperty("study",out var study)&&study.ValueKind==JsonValueKind.Object)
+        if(data.TryGetProperty("studyPatch",out var study)&&study.ValueKind==JsonValueKind.Object)
         {
-            var key=Param(data,"studyRoot").ToUpperInvariant();
-            if(!preferences.Libraries.TryGetValue(key,out var target))return false;
-            target.Study=JsonNode.Parse(study.GetRawText())!.AsObject();
+            if(!string.Equals(openPath,Param(data,"studyRoot"),StringComparison.OrdinalIgnoreCase)||current==null)return false;
+            var patch=JsonNode.Parse(study.GetRawText())!.AsObject();
+            ReaderProfile.ApplyStudy(Notes.Study,patch);
+            NotifyPeers(new{studyPatch=patch});
         }
         if (data.TryGetProperty("settings",out var options)&&options.ValueKind==JsonValueKind.Object)
             preferences.Settings=JsonNode.Parse(options.GetRawText())!.AsObject();
         if (current!=null)
         {
             var state=Notes;
-            if(data.TryGetProperty("covers",out var covers)&&covers.ValueKind==JsonValueKind.Object)
-                state.Covers=JsonNode.Parse(covers.GetRawText())!.AsObject();
+            if(data.TryGetProperty("coverPath",out var coverPath)){
+                var key=coverPath.GetString()??"";var cover=Param(data,"coverValue");
+                if(cover.Length==0)state.Covers.Remove(key);else state.Covers[key]=cover;
+                NotifyPeers(new{coverPath=key,coverValue=cover},true);
+            }
+            if(data.TryGetProperty("workspace",out var workspace)&&workspace.ValueKind==JsonValueKind.Object)
+                state.Workspace=JsonNode.Parse(workspace.GetRawText())!.AsObject();
             if(data.TryGetProperty("shelf",out var shelf)&&shelf.ValueKind==JsonValueKind.Object)
                 state.Shelf=JsonNode.Parse(shelf.GetRawText())!.AsObject();
-            string[] List(JsonElement list,int max)=> list.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String)
-                .Select(x=>x.GetString()!).Where(x=>x.Length<=32768).Distinct().Take(max).ToArray();
-            if(data.TryGetProperty("bookmarks",out var b)&&b.ValueKind==JsonValueKind.Array)state.Bookmarks=List(b,50000);
-            if(data.TryGetProperty("history",out var h)&&h.ValueKind==JsonValueKind.Array)state.History=List(h,300);
+            if(data.TryGetProperty("bookmarkPath",out var bookmark)){
+                var key=bookmark.GetString()??"";
+                var others=state.Bookmarks.Where(p=>p!=key);
+                state.Bookmarks=(data.GetProperty("marked").GetBoolean()?others.Prepend(key):others).Take(50000).ToArray();
+                NotifyPeers(new{state.Bookmarks},true);
+            }
             if(data.TryGetProperty("positions",out var positions)&&positions.ValueKind==JsonValueKind.Object)
                 foreach(var item in positions.EnumerateObject())
                     if(item.Value.ValueKind==JsonValueKind.Number&&item.Value.TryGetDouble(out var num)&&double.IsFinite(num))
                         state.Positions[item.Name]=Math.Max(0,num);
-            if(data.TryGetProperty("lastPath",out _))state.LastPath=Param(data,"lastPath");
+            if(data.TryGetProperty("lastPath",out _)){
+                state.LastPath=Param(data,"lastPath");
+                preferences.LastRoot=openPath!;
+                state.History=state.History.Where(p=>p!=state.LastPath).Prepend(state.LastPath).Take(300).ToArray();
+                NotifyPeers(new{state.History},true);
+            }
         }
         WriteState();return true;
     }
@@ -268,19 +285,19 @@ internal sealed class ReaderStore : IDisposable
                 bool enabled=data.GetProperty("enabled").GetBoolean();
                 if(enabled==Private)return true;
                 CloseBook();
-                if(enabled){savedSession=preferences;preferences=new(){Settings=(JsonObject)preferences.Settings.DeepClone(),CustomCss=preferences.CustomCss};}
-                else{preferences=savedSession!;savedSession=null;}
+                privateSession=enabled?new(){Settings=preferences.Settings.DeepClone().AsObject(),CustomCss=preferences.CustomCss}:null;
                 return true;
             case "init":
                 var settings=preferences.Settings.DeepClone().AsObject();
-                string first=preferences.LastRoot;
+                string first=Launch==null?preferences.LastRoot:"";
                 if(!string.IsNullOrEmpty(InitialRoot)){first=InitialRoot;InitialRoot=null;settings["resume"]=true;}
-                return new {recent=preferences.Recent.Select(root=>new{root,name=DisplayName(root)}).ToArray(),settings,lastRoot=first};
+                var launch=Launch;Launch=null;
+                return new {launch,recent=preferences.Recent.Select(root=>new{root,name=DisplayName(root)}).ToArray(),settings,lastRoot=first};
             case "open":return Open(chosen??Param(data,"root"));
             case "save":return Save(data);
             case "home":CloseBook();preferences.LastRoot="";WriteState();return true;
             case "clear":
-                CloseBook();preferences=new();savedSession=null;
+                CloseBook();Profile.Data=new();privateSession=null;
                 File.Delete(StateFile);
                 File.Delete(StateFile+".new");
                 if(Directory.Exists(IndexDir) && !File.GetAttributes(IndexDir).HasFlag(FileAttributes.ReparsePoint))
@@ -324,7 +341,7 @@ internal sealed class ReaderStore : IDisposable
     public void Dispose()
     {
         if(closed)return;
-        closed=true;ending.Cancel();
+        closed=true;ending.Cancel();Profile.Stores.TryRemove(this,out _);
         gate.Wait();
         try{CloseBook();}finally{gate.Release();}
     }
