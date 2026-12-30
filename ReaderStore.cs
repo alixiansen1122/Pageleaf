@@ -331,6 +331,20 @@ internal sealed partial class ReaderStore : IDisposable
         if(current==null||renderer==null)throw new InvalidOperationException("请先打开笔记库。");
         switch(method)
         {
+            case "obsidian":
+                if(PreviewFile!=null)throw new IOException("请先打开完整笔记库。");
+                var settingsText=current.Configuration("appearance.json");
+                var snippets=new Dictionary<string,string>();
+                try{
+                    if(JsonNode.Parse(settingsText)?["enabledCssSnippets"] is JsonArray names)
+                        foreach(var name in names.Take(12)){
+                            var css=current.Configuration("snippets/"+name+".css");
+                            if(css.Length is >0 and <=20000)snippets[name!.ToString()]=css;
+                        }
+                }catch(Exception ex)when(ex is JsonException or InvalidOperationException){}
+                return new{appearance=settingsText,snippets,bookmarks=current.Configuration("bookmarks.json"),
+                    icons=current.Configuration("plugins/obsidian-icon-folder/data.json"),
+                    colors=current.Configuration("plugins/colored-folders/data.json")};
             case "collections":return CollectionRows();
             case "duplicates":return DuplicateFiles(current);
             case "chapterOrder":

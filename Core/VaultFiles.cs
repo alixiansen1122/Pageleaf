@@ -206,7 +206,17 @@ internal sealed class VaultFiles
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
-    private FileStream Open(string path, long limit)
+    internal string Configuration(string file)
+    {
+        if(SingleFile!=null)return "";
+        if(file is not ("appearance.json" or "bookmarks.json" or "plugins/obsidian-icon-folder/data.json" or "plugins/colored-folders/data.json")
+            && !System.Text.RegularExpressions.Regex.IsMatch(file,@"^snippets/[\p{L}\p{N} _-]{1,80}\.css$"))return "";
+        try{
+            using var reader=new StreamReader(Open(".obsidian/"+file,524288,true));
+            return reader.ReadToEnd();
+        }catch(Exception ex)when(Skippable(ex)){return "";}
+    }
+    private FileStream Open(string path, long limit,bool config=false)
     {
         if(SingleFile!=null&&!path.Equals(SingleFile,StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("单文件预览不能读取相邻文件。");
@@ -216,7 +226,7 @@ internal sealed class VaultFiles
         var current = Root;
         foreach (string segment in path.Split('/'))
         {
-            if (segment.Length == 0 || segment.StartsWith('.') || segment.EndsWith(' ') || segment.EndsWith('.') ||
+            if (segment.Length == 0 || (segment.StartsWith('.')&&!(config&&current==Root&&segment==".obsidian")) || segment.EndsWith(' ') || segment.EndsWith('.') ||
                 segment.Equals("node_modules", StringComparison.OrdinalIgnoreCase) ||
                 segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new UnauthorizedAccessException("无效的笔记路径。");

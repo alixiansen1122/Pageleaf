@@ -35,6 +35,7 @@
  let session={}, releaseUrl='';
  const sheet=new CSSStyleSheet();
  document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+ window.applySnippet=apply;
  function apply(raw){
    if(/@|url\s*\(|image-set\s*\(|\\|<|>/i.test(raw))throw new Error('请只使用本地排版规则。');
    const parsed=new CSSStyleSheet();parsed.replaceSync(raw);

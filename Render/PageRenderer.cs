@@ -308,6 +308,15 @@ public sealed class PageRenderer(Vault vault)
                 return;
             }
 
+            if(!picture&&dest.StartsWith("obsidian://open?",StringComparison.OrdinalIgnoreCase)){
+                var args=System.Web.HttpUtility.ParseQueryString(dest[(dest.IndexOf('?')+1)..]);
+                string? file=args["file"];
+                if(string.IsNullOrEmpty(file)||args["vault"] is string vaultName&&
+                    !Path.GetFileName(library.Root).Equals(vaultName,StringComparison.OrdinalIgnoreCase)){
+                    b.Append(Message("请在对应笔记库打开此链接"));return;
+                }
+                dest=file;
+            }
             int separator = dest.IndexOf('#');
             string target = separator < 0 ? dest : dest[..separator];
             string fragment = separator < 0 ? "" : dest[(separator + 1)..];

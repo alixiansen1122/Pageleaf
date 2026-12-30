@@ -99,6 +99,12 @@ window.createInterface=(ui,host)=>{
   register('palette','命令面板','command',palette,'Ctrl P');
   for(const [id,title,icon,alias,readerOnly] of window.leafCommands)
     register(id,title,icon,()=>window[id].open(),'',readerOnly?reading:inBook,alias);
+  const slot=$('toolsMenu').querySelector('[data-command=collection]');
+  for(const [id,title,icon,,readerOnly] of window.leafCommands){
+    const b=button(title,()=>{host.hideTools();window[id].open()});b.prepend(ui.icon(icon));b.dataset.leaf=id;
+    if(readerOnly)b.dataset.needsNote='true';
+    slot.before(b);
+  }
   const lookup=new Map(commands.map(c=>[c.id,c]));
   let matches=[],selected=0;
   function run(c){
@@ -181,6 +187,7 @@ window.createInterface=(ui,host)=>{
     fit();
   }
   function overflow(shelf){
+    for(const b of document.querySelectorAll('#toolsMenu [data-needs-note]'))b.hidden=shelf;
     const box=$('extraTools');box.replaceChildren();
     if(!shelf)for(const key of order){
       const b=items.get(key),c=lookup.get(key);if(!b.hidden)continue;

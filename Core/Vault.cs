@@ -77,6 +77,7 @@ public sealed partial class Vault : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         return _source.ReadImage(path);
     }
+    internal string Configuration(string file)=>_source.Configuration(file);
     internal string? Identity(string path)=>_source.Identity(path);
     internal string Excerpt(string path, int maxLength) => _source.Excerpt(path, maxLength);
     public Stream OpenMedia(string path)

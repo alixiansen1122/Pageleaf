@@ -1,5 +1,6 @@
 'use strict';
-window.leafCommands=[['flow','沉浸阅读','book','段落聚焦 居中 纸纹 进度环',true]];
+window.leafCommands=[["compatibility","Obsidian 兼容性","tune","书签 主题 公式 插件",false],
+  ['flow','沉浸阅读','book','段落聚焦 居中 纸纹 进度环',true]];
 window.flow=(()=>{
   const {panel,el,button}=library,$=id=>document.getElementById(id),body=$('content'),port=$('scroller');
   const active=()=>reader.current&&!reader.shelfVisible()&&!body.querySelector('.pl-format')&&$('paper').dataset.mode==='scroll'&&!reader.prefs.print.vertical;

@@ -21,3 +21,8 @@ input,select,button{accent-color:var(--accent)}
 #paper .prose table{max-width:100%;overflow:auto;display:block;width:max-content}
 #paper .prose .pl-format table{display:table;width:100%}
 @media(forced-colors:active){button,select,input{border:1px solid ButtonText}#content.flow-dim>*{opacity:1}}
+#obsReport aside button{width:100%;margin-bottom:9px;text-align:left}
+.report-line{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#content.number-math{counter-reset:equation}
+#content.number-math .math-display:after{counter-increment:equation;content:"(" counter(equation) ")";color:var(--quiet);font-size:.82em;float:right}
+#content table{overscroll-behavior:contain}

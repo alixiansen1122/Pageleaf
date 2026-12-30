@@ -32,6 +32,7 @@ internal static class QueryView
         public readonly List<(string Field, string Title)> Fields = [];
         public readonly List<Func<Row, bool>> Filters = [];
         public string Sort = "";
+        public List<(string Key,bool Desc)> Additional=new();
         public bool Desc;
         public int Limit = 500;
         public bool WithoutId;
@@ -157,9 +158,15 @@ internal static class QueryView
                         break;
                     case "where": view.Filters.Add(Predicate(term)); break;
                     case "sort":
-                        var sort=Regex.Match(term,@"^([\w.-]+)(?:\s+(ASC|DESC))?$",RegexOptions.IgnoreCase);
-                        if(!sort.Success) throw Unsupported(term);
-                        view.Sort=sort.Groups[1].Value;view.Desc=Eq(sort.Groups[2].Value,"desc");break;
+                        foreach(var field in term.Split(',')){
+                            var orderKey=Regex.Match(field.Trim(),@"^([\w.-]+)(?:\s+(ASC|DESC))?$",RegexOptions.IgnoreCase);
+                            if(!orderKey.Success)throw Unsupported(term);
+                            var col=orderKey.Groups[1].Value;
+                            var reversed=Eq(orderKey.Groups[2].Value,"desc");
+                            if(view.Sort.Length==0){view.Sort=col;view.Desc=reversed;}
+                            else view.Additional.Add((col,reversed));
+                        }
+                        break;
                     case "limit":
                         if(!int.TryParse(term,out int limit)) throw Unsupported(term);
                         view.Limit=Math.Clamp(limit,0,1000);break;
@@ -295,7 +302,10 @@ internal static class QueryView
         if(view.Sort.Length>0)
         {
             var order=Comparer<string>.Create(Compare);
-            filtered=view.Desc?filtered.OrderByDescending(r=>r.Get(view.Sort),order):filtered.OrderBy(r=>r.Get(view.Sort),order);
+            var sorted=view.Desc?filtered.OrderByDescending(r=>r.Get(view.Sort),order):filtered.OrderBy(r=>r.Get(view.Sort),order);
+            foreach(var k in view.Additional)
+                sorted=k.Desc?sorted.ThenByDescending(r=>r.Get(k.Key),order):sorted.ThenBy(r=>r.Get(k.Key),order);
+            filtered=sorted;
         }
         bool cards=view.Kind=="cards",list=view.Kind=="list";
         var b=new StringBuilder("<div class=\"pl-query\">");

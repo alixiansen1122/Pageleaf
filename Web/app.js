@@ -477,7 +477,7 @@
       if(item.dir){
         const expanded=opened.has(item.path);
         btn.append(icon(expanded?'down':'right'),icon(expanded?'folderOpen':'folder'));
-        btn.setAttribute('aria-expanded',expanded);
+        btn.setAttribute('aria-expanded',expanded);window.compatibility.folder(btn,item.path);
       }else{
         btn.dataset.path=item.path;btn.setAttribute('aria-current',current?.path===item.path);
         const type=item.path.split('.').pop().toLowerCase();
@@ -703,7 +703,7 @@
       void article.offsetWidth;
       article.classList.add('turn-in');
     }
-    window.explore.decorate(article);
+    window.explore.decorate(article);window.compatibility.decorate(article);
     emit('readerNote',note);
     if(isPdf)window.formatJump(article,opts.anchor);
     else if(opts.anchor&&!target)toast('已打开笔记，未找到指定标题或段落。');

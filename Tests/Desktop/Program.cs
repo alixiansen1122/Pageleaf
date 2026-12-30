@@ -570,11 +570,16 @@ class DesktopTest
         string work=Path.Combine(output,"TestLibrary-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
         string note=Path.Combine(work,"起始页.md");
+        Directory.CreateDirectory(Path.Combine(work,".obsidian"));
+        File.WriteAllText(Path.Combine(work,".obsidian","bookmarks.json"),"""{"items":[{"path":"起始页.md"}]}""");
         File.WriteAllText(note,"# 起始页\n\n这份测试笔记只存在于临时目录。");
         await Js("window.dispatchEvent(new CustomEvent('openRoot',{detail:{root:"+JsonSerializer.Serialize(work)+"}}))");
         await Until("!$t('#home').inert && $t('#books [data-book=\"起始页.md\"]')","external shelf");
         await Click("#books [data-book='起始页.md']");
         await Until("$t('#content').innerText.includes('临时目录')","external vault");
+        await Js("compatibility.open()");
+        await Until("$t('#obsReport aside button:not(:disabled)') && $t('#obsReport main').textContent.includes('可用书签　1')","Obsidian bookmarks");
+        await Click("#deskBack");
         File.WriteAllText(note,"# 起始页\n\n外部工具修改，[[第二篇]]。");
         File.WriteAllText(Path.Combine(work,"第二篇.md"),"# 第二篇\n\n第二篇笔记内容。");
         await Until("$t('#content a')?.dataset.path==='第二篇.md' && $t('#content').innerText.includes('外部工具修改')","live refresh and new link");
