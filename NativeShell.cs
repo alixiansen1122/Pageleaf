@@ -9,6 +9,33 @@ namespace Pageleaf;
 
 public sealed partial class ReaderWindow
 {
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr handle,int id,uint modifiers,uint key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr handle,int id);
+    private HwndSource? shortcut;
+    private IntPtr ShortcutHook(IntPtr hwnd,int msg,IntPtr wParam,IntPtr lParam,ref bool handled){
+        if(msg==0x312&&wParam.ToInt32()==71){
+            if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+            Activate();Web.Focus();Send(new{@event="quickFind",detail=new{}});handled=true;
+        }
+        return IntPtr.Zero;
+    }
+    private bool Hotkey(bool enabled){
+        if(shortcut!=null){
+            UnregisterHotKey(shortcut.Handle,71);shortcut.RemoveHook(ShortcutHook);shortcut=null;
+        }
+        if(!enabled)return false;
+        var source=HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        if(source==null||!RegisterHotKey(source.Handle,71,0x4003,0x20))throw new IOException("Ctrl+Alt+空格 已被占用。");
+        shortcut=source;source.AddHook(ShortcutHook);return true;
+    }
+    internal ReaderWindow OpenPreview(string path){
+        var other=new ReaderWindow(Store.Profile,true){Width=940,Height=740,ShowActivated=ShowActivated,ShowInTaskbar=ShowInTaskbar};
+        try{
+            other.Store.Preview(path);
+            if(!ShowActivated){other.WindowStartupLocation=WindowStartupLocation.Manual;other.Left=-4000;other.Top=-4000;}
+            other.Show();return other;
+        }catch{other.Close();throw;}
+    }
     private static bool CanUseBackdrop => OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)
         && !SystemParameters.HighContrast;
     private bool backdrop, dark, nativeDrag;
@@ -24,6 +51,7 @@ public sealed partial class ReaderWindow
     private void InitFrame()
     {
         ConfigureFrame();
+        Closing+=(_,_)=>Hotkey(false);
         SourceInitialized+=(_,_)=>{
             if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))SetAttribute(33,2);
             backdrop=CanUseBackdrop && SetAttribute(38,2);

@@ -22,6 +22,7 @@ internal sealed class VaultFiles
     internal static bool IsNote(string path) => path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
     internal static bool Skippable(Exception e) => e is IOException or UnauthorizedAccessException or DecoderFallbackException;
     internal string Root { get; }
+    internal string? SingleFile {get;set;}
 
     internal VaultFiles(string root)
     {
@@ -93,6 +94,13 @@ internal sealed class VaultFiles
     internal IEnumerable<(string Path, FileInfo Info)> Scan(CancellationToken token)
     {
         CheckDirectories(Root);
+        if(SingleFile is string name){
+            if(Path.GetFileName(name)!=name||!IsDocument(name))yield break;
+            var file=new FileInfo(Path.Combine(Root,name));
+            if(file.Exists&&(file.Attributes&Excluded)==0)
+                yield return (name,file);
+            yield break;
+        }
         var todo = new Stack<DirectoryInfo>();
         todo.Push(new DirectoryInfo(Root));
         var options = new EnumerationOptions { AttributesToSkip = Excluded, IgnoreInaccessible = false };
@@ -169,6 +177,8 @@ internal sealed class VaultFiles
 
     private FileStream Open(string path, long limit)
     {
+        if(SingleFile!=null&&!path.Equals(SingleFile,StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("单文件预览不能读取相邻文件。");
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || path.Contains(':') || path.Contains('\\'))
             throw new UnauthorizedAccessException("无效的笔记路径。");
         CheckDirectories(Root);

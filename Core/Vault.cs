@@ -22,6 +22,7 @@ public sealed partial class Vault : IDisposable
     private volatile Catalog? _catalog;
     private volatile bool _disposed;
     public string Root => _source.Root;
+    internal void OnlyFile(string name)=>_source.SingleFile=name;
 
     public Vault(string root, string cacheDir, bool ephemeral = false)
     {

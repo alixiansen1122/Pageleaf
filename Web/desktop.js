@@ -19,7 +19,7 @@ window.createDesktop=(ui,host)=>{
   function title(){
     const name=ui.shelfVisible()?ui.vault?.name:ui.current?.title;
     const hidden=body.dataset.private==='true';
-    $('sessionHint').textContent=hidden?'隐私阅读':'';
+    $('sessionHint').textContent=ui.vault?.single?'单文件预览':hidden?'隐私阅读':'';
     window.api('frame',{title:hidden?'隐私阅读':name||'',dark:root.dataset.dim==='true',
       edge:getComputedStyle(root).getPropertyValue('--rail').trim()}).then(frame).catch(fail);
   }

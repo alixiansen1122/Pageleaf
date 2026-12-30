@@ -54,6 +54,7 @@
     <button id="tabList" data-icon="down" class="cap-action" title="标签页列表" aria-label="标签页列表" hidden></button>
     <div id="dragArea"><span id="sessionHint"></span></div>
     <button id="newWindow" class="cap-action" data-icon="window" title="新建窗口 (Ctrl+N)" aria-label="新建窗口"></button>
+    <button id="quickFile" class="cap-action" data-icon="find" title="快速预览单个文件 (Ctrl+Shift+O)" aria-label="快速预览文件"></button>
     <button id="onTop" class="cap-action" data-icon="pin" title="窗口置顶" aria-pressed="false" aria-label="窗口置顶"></button>
     <div id="windowActions">
       <button id="winMin" title="最小化" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
@@ -335,6 +336,7 @@
     <label class="switch-row"><span>启动时继续上次阅读</span><input type="checkbox" id="resume"></label>
     <label class="switch-row"><span>悬停预览双链</span><input type="checkbox" id="previewToggle"></label>
     <label class="switch-row"><span>重启时恢复阅读标签</span><input type="checkbox" id="restoreTabs" checked></label>
+    <label class="switch-row"><span>本窗口全局搜索键 · Ctrl+Alt+空格</span><input type="checkbox" id="hotkey"></label>
     <label class="switch-row"><span>静读时自动隐藏工具栏</span><input type="checkbox" id="quietTools"></label>
     <label class="switch-row"><span>减少界面动效</span><input type="checkbox" id="reduceMotion"></label>
     <button type="button" class="row link-row" id="resetPanes"><span>恢复默认侧栏宽度</span><span data-icon="panel"></span></button>

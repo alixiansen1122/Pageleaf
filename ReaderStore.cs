@@ -10,6 +10,15 @@ internal sealed class ReaderStore : IDisposable
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public string BasePath { get; }
     public string? InitialRoot {get;set;}
+    internal string? PreviewFile {get;set;}
+    internal void Preview(string path){
+        if(!Path.IsPathFullyQualified(path)||!VaultFiles.IsDocument(path)||!File.Exists(path))
+            throw new IOException("请选择支持的本地文件。");
+        privateSession=new(){Settings=Profile.Data.Settings.DeepClone().AsObject(),CustomCss=Profile.Data.CustomCss};
+        PreviewFile=Path.GetFullPath(path);
+        InitialRoot=Path.GetDirectoryName(PreviewFile);
+        Launch=new{path=Path.GetFileName(PreviewFile),shelf=false,preview=true};
+    }
     private string IndexDir => Path.Combine(BasePath,"Search");
     private string StateFile => Path.Combine(BasePath,"reader.json");
     private readonly Action<string,object> send;
@@ -152,10 +161,12 @@ internal sealed class ReaderStore : IDisposable
             throw new InvalidOperationException("请选择独立的笔记库文件夹，不能与页间的数据目录重叠。");
         if(!Directory.Exists(root))throw new DirectoryNotFoundException("找不到这个笔记库，请重新选择文件夹。");
         var v=new Vault(root,IndexDir,Private);
+        bool single=PreviewFile!=null&&Private&&string.Equals(root,Path.GetDirectoryName(PreviewFile),StringComparison.OrdinalIgnoreCase);
+        if(single)v.OnlyFile(Path.GetFileName(PreviewFile!));
         bool defer;
         var changes=new FileSystemWatcher(v.Root) {
             NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.Size|NotifyFilters.DirectoryName|NotifyFilters.FileName,
-            IncludeSubdirectories=true, InternalBufferSize=32768
+            IncludeSubdirectories=!single, Filter=single?Path.GetFileName(PreviewFile!):"*", InternalBufferSize=32768
         };
         System.Threading.Timer? timer=null;
         try
@@ -188,7 +199,7 @@ internal sealed class ReaderStore : IDisposable
         if(v.Root.Equals(demo,StringComparison.OrdinalIgnoreCase)&&state.LastPath.Length==0)state.LastPath="夏季大三角.md";
         WriteState();
         return new {root=v.Root,name=DisplayName(v.Root),files=v.Files(),state.Bookmarks,state.History,positions=new Dictionary<string,double>(state.Positions),state.LastPath,
-            workspace=state.Workspace.DeepClone(),study=state.Study.DeepClone(),covers=state.Covers.DeepClone(),shelf=state.Shelf.DeepClone(),indexing=defer,autoCovers=defer?new Dictionary<string,string>():Covers(v)};
+            single,workspace=state.Workspace.DeepClone(),study=state.Study.DeepClone(),covers=state.Covers.DeepClone(),shelf=state.Shelf.DeepClone(),indexing=defer,autoCovers=defer||single?new Dictionary<string,string>():Covers(v)};
     }
 
     private async Task AfterInitial(Vault v,Task job,CancellationToken token){

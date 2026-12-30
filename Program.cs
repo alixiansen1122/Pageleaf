@@ -18,6 +18,8 @@ public static class Program
     public static void Main(string[] args)
     {
         var selected=args.Length==2 && args[0]=="--vault" && Path.IsPathFullyQualified(args[1]) ? args[1]:"";
+        var preview=args.Length==2&&args[0]=="--preview"?args[1]:args.Length==1&&Path.IsPathFullyQualified(args[0])?args[0]:"";
+        if(!Path.IsPathFullyQualified(preview))preview="";
         var another=args.Length==1&&args[0]=="--new-window";
         var portable=File.Exists(Path.Combine(AppContext.BaseDirectory,"portable.flag"));
         string data=portable?Path.Combine(AppContext.BaseDirectory,"PageleafData"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Pageleaf");
@@ -27,7 +29,7 @@ public static class Program
             try{
                 using var pipe=new NamedPipeClientStream(".",channel,PipeDirection.Out,PipeOptions.CurrentUserOnly);
                 pipe.Connect(1200);
-                using var writer=new StreamWriter(pipe);writer.WriteLine(another?"--new-window":selected);
+                using var writer=new StreamWriter(pipe);writer.WriteLine(preview.Length>0?"--preview "+preview:another?"--new-window":selected);
             }catch(IOException){MessageBox.Show("已有页间窗口在运行。请切换到该窗口打开笔记库。","页间");}
             catch(TimeoutException){MessageBox.Show("请关闭其他版本的页间后重试。","页间");}
             return;
@@ -36,6 +38,7 @@ public static class Program
             var app=new Application();
             var main=new ReaderWindow(data);
             main.Store.InitialRoot=selected;
+            if(preview.Length>0)main.Store.Preview(preview);
             if(another)main.Store.Launch=new{shelf=true};
             _=ReaderWindow.Listen(channel);
             app.Run(main);
@@ -103,6 +106,7 @@ public sealed partial class ReaderWindow : Window
                 var list=Application.Current.Windows.OfType<ReaderWindow>().Where(w=>!w.closed).ToArray();
                 var target=list.FirstOrDefault(w=>w.IsActive)??list.LastOrDefault();
                 if(target==null)continue;
+                if(root.StartsWith("--preview ",StringComparison.Ordinal)){target.OpenPreview(root[10..]);continue;}
                 if(root=="--new-window"){target.NewWindow(target.Store.ActiveRoot);continue;}
                 if(target.WindowState==WindowState.Minimized)target.WindowState=WindowState.Normal;
                 target.Activate();
@@ -250,6 +254,19 @@ public sealed partial class ReaderWindow : Window
             object? value;
             switch(method)
             {
+                case "drop":
+                    var drop=e.AdditionalObjects.OfType<CoreWebView2File>().FirstOrDefault();
+                    if(drop!=null){
+                        if(Directory.Exists(drop.Path))NewWindow(drop.Path);
+                        else OpenPreview(drop.Path);
+                    }
+                    return;
+                case "quickFile":
+                    var pick=new OpenFileDialog{Title="快速预览单个文件",AddToRecent=false,Filter="阅读文件|*.md;*.pdf;*.epub;*.txt;*.docx;*.xlsx;*.csv;*.canvas;*.pptx|所有文件|*.*"};
+                    if(pick.ShowDialog(this)==true)OpenPreview(pick.FileName);
+                    value=true;break;
+                case "hotkey":
+                    value=Hotkey(data.GetProperty("enabled").GetBoolean());break;
                 case "frame":
                     FrameTheme(data);value=WindowInfo();break;
                 case "switchWindow":

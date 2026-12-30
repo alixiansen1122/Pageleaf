@@ -39,7 +39,12 @@ Name: "zh"; MessagesFile: "Assets\ChineseSimplified.isl"
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked; Check: not ExtractOnly
 Name: "contextmenu"; Description: "在文件夹右键菜单中添加“用页间阅读”"; Flags: unchecked; Check: not ExtractOnly
+Name: "preview"; Description: "在文件右键菜单中添加“页间快速预览”"; Flags: unchecked; Check: not ExtractOnly
 [Registry]
+Root: HKCU; Subkey: "Software\Classes\*\shell\PageleafPreview"; ValueType: string; ValueData: "页间快速预览"; Flags: uninsdeletekey; Tasks: preview; Check: not ExtractOnly
+Root: HKCU; Subkey: "Software\Classes\*\shell\PageleafPreview"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Pageleaf.exe"""; Tasks: preview; Check: not ExtractOnly
+Root: HKCU; Subkey: "Software\Classes\*\shell\PageleafPreview\command"; ValueType: string; ValueData: """{app}\Pageleaf.exe"" --preview ""%1"""; Tasks: preview; Check: not ExtractOnly
+Root: HKCU; Subkey: "Software\Classes\Applications\Pageleaf.exe\shell\open\command"; ValueType: string; ValueData: """{app}\Pageleaf.exe"" --preview ""%1"""; Flags: uninsdeletekey; Tasks: preview; Check: not ExtractOnly
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\Pageleaf"; ValueType: string; ValueData: "用页间阅读"; Flags: uninsdeletekey; Tasks: contextmenu; Check: not ExtractOnly
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\Pageleaf"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Pageleaf.exe"""; Tasks: contextmenu; Check: not ExtractOnly
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\Pageleaf\command"; ValueType: string; ValueData: """{app}\Pageleaf.exe"" --vault ""%1"""; Tasks: contextmenu; Check: not ExtractOnly

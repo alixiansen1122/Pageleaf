@@ -44,7 +44,8 @@
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey && e.key.toLowerCase()==='o'){
       e.preventDefault();
-      window.dispatchEvent(new CustomEvent('openRoot',{detail:{root:''}}));
+      if(e.shiftKey)document.getElementById('quickFile').click();
+      else window.dispatchEvent(new CustomEvent('openRoot',{detail:{root:''}}));
     }
   });
   window.addEventListener('auxclick', e => {
@@ -54,5 +55,9 @@
     }
   });
   window.addEventListener('dragover',e=>e.preventDefault());
-  window.addEventListener('drop',e=>e.preventDefault());
+  window.addEventListener('drop',e=>{
+    e.preventDefault();
+    if(e.dataTransfer?.files?.length&&e.isTrusted&&!document.querySelector('dialog[open]'))
+      channel.postMessageWithAdditionalObjects({id:0,method:'drop',params:{}},[e.dataTransfer.files[0]]);
+  });
 })();

@@ -849,6 +849,12 @@
     if(!vault||loading)return;
     hideTools();closeFind();$('searchInput').value='';present('searchBox');window.searchTools.refresh();$('searchInput').focus();runSearch();
   }
+  window.addEventListener('quickFind',()=>vault?showSearch():$('openVault').focus());
+  on('quickFile',()=>window.api('quickFile').catch(report));
+  $('hotkey').onchange=async e=>{
+    try{e.target.checked=await window.api('hotkey',{enabled:e.target.checked})}
+    catch(error){e.target.checked=false;$('syInfo').textContent=error.message}
+  };
   on('vaultSearch',showSearch);
   $('searchInput').addEventListener('input',runSearch);
   $('searchAll').onchange=runSearch;
