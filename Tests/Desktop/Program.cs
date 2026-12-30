@@ -443,6 +443,15 @@ class DesktopTest
         await Until("!$t('#paperColors') && getComputedStyle($t('#paper')).backgroundColor==='rgb(28, 36, 66)'","cancel background preview");
         await Click("#resetStyle");
         await Editions();
+        await Js("window.maps.open()");
+        await Until("$t('#maps svg [data-point]')","interactive atlas");
+        await Shot("clusters");
+        for(int i=1;i<6;i++){
+            await Js($"(()=>{{const s=$t('#maps header select');s.selectedIndex={i};s.dispatchEvent(new Event('change'))}})()");
+            await Until("$t('#maps svg')?.childElementCount>0","atlas view "+i);
+        }
+        await Shot("matrix");
+        await Click("#deskBack");
         await Click("#deskToggle");
         await Until("$t('#deskPicker[open] .desk-grid').children.length===6","six workspace layouts");
         await Shot("desks");await Click("#deskPicker [data-preset='3']");

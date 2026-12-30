@@ -1,0 +1,27 @@
+#deskPage #maps main{padding:0;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+#deskPage #maps main>*{width:100%;max-width:none}
+#deskPage #maps aside{padding:24px 21px}
+#maps aside h3{font-size:20px;font-weight:600;color:var(--ink);margin:8px 0;overflow-wrap:anywhere}
+#maps aside h4{font-size:13px;font-weight:500;letter-spacing:.05em;color:var(--quiet);margin:20px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+#maps aside p{font-size:13px;line-height:1.75;overflow-wrap:anywhere;color:var(--quiet)}
+#maps aside input{width:100%;min-width:0;background:var(--paper)}
+#maps aside .map-link{display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;border:none;width:100%;padding:9px 0}
+#maps aside .map-link:hover{background:var(--hover)}
+#maps aside small{display:block;color:var(--quiet);font-size:12px}
+#maps header input{width:175px}
+#maps .map-frame{flex:1;min-height:0;position:relative;background-image:radial-gradient(color-mix(in srgb,var(--edge) 52%,transparent) .65px,transparent .85px);background-size:19px 19px}
+#maps .map-legend{padding:15px 20px 6px;display:flex;flex-wrap:wrap;gap:4px}
+#maps .map-legend button{background:none;padding:4px 8px;font-size:13px;border:0;color:var(--body)}
+#maps .map-legend button:hover{background:var(--rail)}
+#maps .map-legend i{width:9px;height:9px;border-radius:50%}
+#maps .map-frame svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#maps .map-frame svg:active{cursor:grabbing}
+#maps [data-point]{cursor:pointer;outline-offset:4px}
+#maps [data-point]:hover{filter:brightness(1.13)}
+#maps [data-point]:hover path{opacity:.85}
+#maps [data-point]:focus-visible{outline:2px solid var(--accent)}
+#maps .map-note{text-align:center;color:var(--quiet);padding:15px;font-size:13px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#maps .map-zoom{position:absolute;bottom:6px;left:16px;display:flex;gap:4px;z-index:1}
+#maps .map-zoom button{font-size:13px;padding:5px 10px}
+#maps.map-wide aside,#maps.map-wide header{display:none}
+@media(max-width:900px){#deskPage #maps header{gap:5px}#deskPage #maps header select,#deskPage #maps header input{padding-inline:7px}#maps header input{width:145px}#deskPage #maps aside{width:185px;padding:14px}#maps footer button{font-size:12px;padding:6px 8px}}
