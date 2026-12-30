@@ -68,3 +68,12 @@
 .pl-card-note{white-space:pre-wrap;margin-top:5px;font:16px/24px var(--ui);display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .pl-card.pl-group{z-index:-1;overflow:visible;background:color-mix(in srgb,var(--tone) 10%,transparent);box-shadow:none}
 .pl-group-name{position:absolute;bottom:calc(100% + 6px);left:0;font-size:20px;font-weight:600;color:var(--ink)}
+.pdf-spread{position:relative;width:max-content;min-width:100%}
+.pdf-spread[data-mode=double]{display:flex;align-items:flex-start;gap:12px}
+.pdf-sheet{background:white;position:relative;overflow:hidden;margin:0 auto;box-shadow:0 1px 5px #18292415}
+.pdf-art{position:absolute;top:0;left:0}
+.pdf-type{position:absolute;inset:0;overflow:hidden;user-select:text;line-height:1}
+.pdf-type span{font-family:sans-serif;position:absolute;color:transparent;cursor:text;white-space:pre;transform-origin:0 0;font-weight:400}
+.pdf-type span::selection{color:transparent;background:#479eea62}
+.pdf-slot{margin-bottom:12px;min-height:32px}
+.pl-pdf-view{max-height:calc(100vh - 255px);background:var(--inset)}

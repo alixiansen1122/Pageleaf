@@ -205,7 +205,7 @@
 
   // Build stable text offsets without inserting spans into Markdown, code or links.
   // EPUB offsets include every chapter, including the currently hidden ones.
-  const excluded='.embed,.frontmatter,.katex,.math,.mermaid,svg,canvas,button,textarea,[hidden]:not(.pl-chapter),[aria-hidden=true],.pl-format:not(.pl-book),.pl-toolbar,.pl-query,.pl-warning,.pl-state';
+  const excluded='.embed,.frontmatter,.katex,.math,.mermaid,svg,canvas,button,textarea,[hidden]:not(.pl-chapter),[aria-hidden=true],.pl-format:not(.pl-book):not([data-format=pdf]),.pl-toolbar,.pl-query,.pl-warning,.pl-state';
   function textModel() {
     if(model)return model;
     const walker=document.createTreeWalker(article,NodeFilter.SHOW_TEXT),parts=[],chunks=[];
@@ -242,7 +242,10 @@
     while(a<b&&/\s/.test(text[a]))a++;
     while(b>a&&/\s/.test(text[b-1]))b--;
     if(b<=a)return null;
-    return {path:activePath,start:a,quote:text.slice(a,b),prefix:text.slice(Math.max(0,a-56),a),suffix:text.slice(b,b+56)};
+    const sheet=first.node.parentElement.closest('.pdf-sheet');
+    if(sheet&&sheet!==last.node.parentElement.closest('.pdf-sheet'))return null;
+    const page=sheet?Number(sheet.dataset.number):undefined;
+    return {path:activePath,page,start:a,quote:text.slice(a,b),prefix:text.slice(Math.max(0,a-56),a),suffix:text.slice(b,b+56)};
   }
   function contextScore(text, at, m) {
     let left=0,right=0;
@@ -283,7 +286,16 @@
     clearRanges();if(!activePath||!state||!article.firstChild)return;
     const groups={};
     for(const m of marked()){
-      const pos=locate(m);if(!pos)continue;
+      let pos=locate(m);
+      if(m.page){
+        const first=textModel().parts.find(p=>+p.node.parentElement.closest('.pdf-sheet')?.dataset.number===m.page);
+        if(!first)continue;
+        const page=first.node.parentElement.closest('.pdf-sheet');
+        const offset=page.textContent.indexOf(m.quote);
+        if(offset<0)continue;
+        if(!pos||pos[0]<first.start||pos[0]>=first.start+page.textContent.length)pos=[first.start+offset,first.start+offset+m.quote.length];
+      }
+      if(!pos)continue;
       const range=asRange(...pos);if(!range)continue;
       ranges.set(m.id,range);
       if(textModel().text.slice(...pos)!==m.quote)changedText.add(m.id);
@@ -295,9 +307,20 @@
       group.priority=name==='comment'?-3:-4;CSS.highlights.set('study-'+name,group);
     }
   }
+  let pdfPending=null;
+  window.addEventListener('pdfReady',()=>{
+    model=null;paint();
+    if(pdfPending&&pdfPending.path===current()&&ranges.has(pdfPending.id)){
+      const m=pdfPending;pdfPending=null;requestAnimationFrame(()=>reveal(m));
+    }
+  });
   function reveal(m) {
+    if(m.page&&!ranges.has(m.id)){
+      pdfPending=m;window.formatJump?.(article,'page='+m.page);return;
+    }
     const range=ranges.get(m.id);
     if(!range){message('未能定位原文。可在批注中重新关联选区。');return;}
+    if(m.page)range.startContainer.parentElement.scrollIntoView({block:'center'});
     window.formatReveal?.(range.startContainer.parentElement);
     for(let p=range.startContainer.parentElement;p&&p!==article;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
     if(window.reader.reveal)window.reader.reveal(range);
@@ -610,7 +633,7 @@
       const ref=path.replace(/\.md$/i,'');
       lines.push('## '+literal(title(path)),'',/[\[\]#|<>]/.test(ref)?literal(path):'[['+ref+']]','');
       for(const mark of marks.sort((a,b)=>a.start-b.start)){
-        lines.push('### '+colors[mark.color]+' · '+stamp(mark.created),'',quote(mark.quote),'');
+        lines.push('### '+colors[mark.color]+(mark.page?' · 第 '+mark.page+' 页':'')+' · '+stamp(mark.created),'',quote(mark.quote),'');
         if(mark.comment)lines.push('**批注**','',quote(mark.comment),'');
         if(mark.card)lines.push('**复习问题**','',quote(mark.card.front),'','**答案**','',quote(mark.card.back),'');
       }
@@ -860,7 +883,7 @@
   function reset(clear=false) {
     if(!clear){pulse();flush();}
     clearTimeout(saveTimer);clearTimeout(reviewTimer);saveTimer=reviewTimer=0;
-    dirty=false;pending=undo=reattach=session=model=null;
+    dirty=false;pdfPending=pending=undo=reattach=session=model=null;
     query=activePath=activeCard='';filter=type='all';statTab='trail';flipped=false;
     state=vault=baseline=null;files.clear();clearRanges();hideToolbar();
     if(hub.open)hub.close();if(edit.open)edit.close();

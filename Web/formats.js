@@ -103,7 +103,7 @@
     });
     let seq=0,findSeq=0,task=null,resize=null,resizeTimer;
     cleanup.set(box,()=>{
-      seq++;findSeq++;task?.cancel();resize?.disconnect();clearTimeout(resizeTimer);
+      seq++;findSeq++;scrollPages?.disconnect();task?.cancel();resize?.disconnect();clearTimeout(resizeTimer);
       job.destroy().catch(()=>{});
     });
     job.onPassword = (reply,reason) => {
@@ -115,6 +115,9 @@
     };
     const doc=await job.promise;
     if(!box.isConnected)return;
+    let mode='single',crop=false,scrollPages=null;
+    const pinsKey='pdf:'+window.reader.current?.path;
+    const pins=new Set(window.reader.vault?.shelf?.[pinsKey]||[]);
     let current=0,zoom=1,active='',previousFind='',previousPage=0;
     const bar=$('div','pl-toolbar'), view=$('div','pl-pdf-view'), pageInput=field('number','页码');
     const msg=$('span','pl-status'),search=field('search','查找 PDF 文字'), fit=button('适宽',()=>{zoom=1;show(current)});
@@ -127,7 +130,32 @@
     bar.append(prev,pageInput,$('span','pl-status','/ '+doc.numPages),next,
       button('−',()=>setZoom(-.25),'缩小'),fit,button('+',()=>setZoom(.25),'放大'),
       search,button('查找',find,'查找下一匹配页'),msg);
-    box.replaceChildren(bar,view);
+    const layout=select(['单页','双页','连续'],i=>{mode=['single','double','scroll'][i];show(current)},'PDF 排版');
+    const trim=button('裁白边',()=>{crop=!crop;trim.textContent=crop?'恢复边距':'裁白边';show(current)});
+    const nav=$('select','pl-select');nav.setAttribute('aria-label','文档目录与书签');
+    const pin=button('加书签',()=>{
+      if(pins.has(current))pins.delete(current);else pins.add(current);
+      const shelf=window.reader.vault.shelf;shelf[pinsKey]=[...pins];window.reader.save({shelf});outline();
+    });
+    const toc=[];
+    function outline(){
+      nav.replaceChildren(new Option('目录与书签',''));
+      for(const page of [...pins].sort((a,b)=>a-b))nav.add(new Option('书签 · 第 '+page+' 页',page));
+      for(const [text,page] of toc)nav.add(new Option(text,page));
+      pin.textContent=pins.has(current)?'移除书签':'加书签';
+    }
+    nav.onchange=()=>{if(nav.value)show(+nav.value);nav.selectedIndex=0};
+    async function loadToc(){
+      const queue=await doc.getOutline()||[];
+      while(queue.length&&toc.length<400&&box.isConnected){
+        const item=queue.shift(),dest=typeof item.dest==='string'?await doc.getDestination(item.dest):item.dest;
+        if(dest?.length)toc.push([item.title,1+(typeof dest[0]==='number'?dest[0]:await doc.getPageIndex(dest[0]))]);
+        if(item.items?.length)queue.unshift(...item.items);
+      }
+      outline();
+    }
+    bar.append(layout,trim,pin,nav);outline();
+    box.replaceChildren(bar,view);loadToc().catch(()=>{});
     const cache=new Map();
     async function textFor(n,page){
       if(cache.has(n))return cache.get(n);
@@ -140,17 +168,19 @@
     }
     async function draw(n){
       const generation=++seq;
+      scrollPages?.disconnect();scrollPages=null;
       if(task){task.cancel();task=null}
       current=clamp(Math.trunc(n),1,doc.numPages); pageInput.value=current;
       prev.disabled=current<=1; next.disabled=current>=doc.numPages;
       fit.textContent=zoom===1?'适宽':Math.round(zoom*100)+'%';
       box.dataset.page=current;
       pagePosition.save(current);
+      outline();
       const page=await doc.getPage(current);
       if(generation!==seq || !box.isConnected)return;
       const origin=page.getViewport({scale:1});
       const width=clamp((view.clientWidth || 700)-20,180,1700);
-      const scale=zoom*width/origin.width;
+      const scale=zoom*(mode==='double'?(width-16)/2:width)/origin.width;
       const viewport=page.getViewport({scale});
       const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(13e6/(viewport.width*viewport.height)),
         8192/Math.max(viewport.width,viewport.height));
@@ -180,7 +210,94 @@
           }
         }
       }
-      view.replaceChildren(canvas);view.scrollTop=0;view.scrollLeft=0;
+      const spread=$('div','pdf-spread');
+      spread.dataset.mode=mode;
+      async function sheet(num,p,cv,vp,ratio){
+        const wrap=$('div','pdf-sheet'),layer=$('div','pdf-type');
+        wrap.dataset.number=num;
+        const result=await textFor(num,p);
+        const measure=document.createElement('canvas').getContext('2d');
+        const rects=[];
+        for(const item of result.items){
+          const tr=pdfjs.Util.transform(vp.transform,item.transform);
+          const size=Math.hypot(tr[2],tr[3]),w=item.width*vp.scale;
+          if(!size||!w)continue;
+          const part=$('span','',item.str);
+          measure.font=size+'px sans-serif';
+          const sx=w/Math.max(.1,measure.measureText(item.str).width);
+          Object.assign(part.style,{fontSize:size+'px',left:tr[4]+'px',top:tr[5]-size*.84+'px',
+            transform:'rotate('+Math.atan2(tr[1],tr[0])+'rad) scaleX('+sx+')'});
+          layer.append(part);
+          rects.push([tr[4],tr[5]-size,tr[4]+w,tr[5]+size*.3]);
+        }
+        const art=$('div','pdf-art');art.append(cv,layer);wrap.append(art);
+        const edges=[0,0,vp.width,vp.height];
+        if(crop&&rects.length){
+          const ctx=cv.getContext('2d'),pixels=ctx.getImageData(0,0,cv.width,cv.height).data;
+          let l=cv.width,r=0,t=cv.height,b=0;
+          for(let y=0;y<cv.height;y+=2)for(let x=0;x<cv.width;x+=2){
+            const k=(y*cv.width+x)*4;
+            if(Math.min(pixels[k],pixels[k+1],pixels[k+2])>232)continue;
+            l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);
+          }
+          if(r>l&&b>t){
+            edges[0]=Math.max(0,l/ratio-16);edges[1]=Math.max(0,t/ratio-16);
+            edges[2]=Math.min(vp.width,r/ratio+16);edges[3]=Math.min(vp.height,b/ratio+16);
+          }
+        }
+        wrap.style.width=edges[2]-edges[0]+'px';wrap.style.height=edges[3]-edges[1]+'px';
+        art.style.transform='translate('+(-edges[0])+'px,'+(-edges[1])+'px)';
+        return wrap;
+      }
+      const first=await sheet(current,page,canvas,viewport,dpr);
+      if(generation!==seq||!box.isConnected)return;
+      async function extra(num){
+        const p=await doc.getPage(num),vp=p.getViewport({scale:zoom*(mode==='double'?(width-16)/2:width)/p.getViewport({scale:1}).width});
+        const cv=$('canvas'),ratio=Math.min(1.5,Math.sqrt(6000000/(vp.width*vp.height)),8192/Math.max(vp.width,vp.height));
+        cv.width=Math.ceil(vp.width*ratio);cv.height=Math.ceil(vp.height*ratio);
+        cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';
+        await p.render({canvas:cv,canvasContext:cv.getContext('2d'),viewport:vp,transform:[ratio,0,0,ratio,0,0]}).promise;
+        return sheet(num,p,cv,vp,ratio);
+      }
+      const update=()=>{if(box.parentElement?.id==='content')window.dispatchEvent(new Event('pdfReady'))};
+      view.replaceChildren(spread);view.scrollTop=0;view.scrollLeft=0;
+      if(mode==='scroll'){
+        const firstNum=current;
+        scrollPages=new IntersectionObserver(entries=>{
+          for(const event of entries){
+            const host=event.target,num=+host.dataset.n;
+            if(generation!==seq)break;
+            if(!event.isIntersecting){
+              if(host.firstChild&&!host.contains(getSelection()?.anchorNode)){
+                host.style.height=host.offsetHeight+'px';host.replaceChildren();update();
+              }
+              continue;
+            }
+            if(host.firstChild||host.dataset.busy)continue;
+            host.dataset.busy='1';
+            extra(num).then(node=>{
+              if(generation!==seq||!host.isConnected)return;
+              host.style.height='auto';host.append(node);update();
+            }).catch(()=>{}).finally(()=>delete host.dataset.busy);
+          }
+        },{root:view,rootMargin:'400px 0px'});
+        for(let i=1;i<=doc.numPages;i++){
+          const host=$('div','pdf-slot');host.dataset.n=i;
+          if(i===firstNum)host.append(first);else host.style.height=viewport.height+'px';
+          spread.append(host);scrollPages.observe(host);
+        }
+        view.scrollTop=spread.children[firstNum-1].offsetTop;
+        view.onscroll=()=>{
+          const slot=[...spread.querySelectorAll('.pdf-sheet')].find(s=>s.getBoundingClientRect().bottom>view.getBoundingClientRect().top+55);
+          if(!slot||current===+slot.dataset.number)return;
+          current=+slot.dataset.number;pageInput.value=current;box.dataset.page=current;pagePosition.save(current);
+          prev.disabled=current<=1;next.disabled=current>=doc.numPages;outline();
+        };
+      }else{
+        view.onscroll=null;spread.append(first);
+        if(mode==='double'&&current<doc.numPages)spread.append(await extra(current+1));
+      }
+      update();
     }
     function show(n){return run(box,()=>draw(n))}
     box.jumpPage=show;

@@ -175,6 +175,13 @@ class DesktopTest
         await Check("silence.wav","$t('#content audio[controls]')");
         await Check("queries.md","$t('#content .pl-query')");
         await Check("example.pdf","$t('#content .pl-pdf-view canvas')?.width>0","pdf");
+        await Until("$t('#content .pdf-type span')","PDF text layer");
+        await Js("(()=>{const n=$t('#content .pdf-type span').firstChild,r=document.createRange();r.setStart(n,0);r.setEnd(n,n.length);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))})()");
+        await Until("!$t('#studyToolbar').hidden","PDF annotation toolbar");
+        await Click("#studyToolbar [data-color=amber]");
+        await Until("reader.vault.study.marks.some(m=>m.page===1)","PDF page anchored annotation");
+        await Js("const modeTest=$t('#content select.pl-select');modeTest.value='1';modeTest.dispatchEvent(new Event('change'))");
+        await Until("document.querySelectorAll('#content .pdf-sheet').length===2","side-by-side PDF");
         await Js("typeTest('#content .pl-field[type=search]','searchterm');$t('#content .pl-field[type=search]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))");
         await Until("$t('#content .pl-field[type=number]').value==='2'","PDF text search and page change");
     }
@@ -215,6 +222,16 @@ class DesktopTest
         await TabsAndWindows();
         await Shot("reader");
         await ReadingTools();
+        await Js("window.library.bind('星空图鉴')");
+        await Until("document.querySelectorAll('#volume .chapter').length===4","continuous volume");
+        await Shot("volume");
+        await Js("$t('#volume').close()");
+        await Click("#vaultSearch");
+        await Js("typeTest('#searchInput','znx')");
+        await Until("$t('#results').innerText.includes('织女星')","pinyin initials");
+        await Js("typeTest('#searchInput','path:星空图鉴 AND file:织女星')");
+        await Until("$t('#results').children.length===1 && $t('#results').innerText.includes('织女星')","field search");
+        await Js("$t('#searchBox').close()");
         await Click("#content a[data-path$='织女星.md']");
         await Until("$t('#content h1')?.textContent.includes('织女星')","wiki link");
         await Click("#back");
