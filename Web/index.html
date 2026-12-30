@@ -31,6 +31,8 @@
   <script defer src="atlas.js"></script>
   <script defer src="records.js"></script>
   <script defer src="studio.js"></script>
+  <link rel="stylesheet" href="interface.css">
+  <script defer src="interface.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -55,6 +57,7 @@
     <button id="newTab" data-icon="plus" class="cap-action" title="新建标签页 (Ctrl+T)" aria-label="新建标签页" hidden></button>
     <button id="tabList" data-icon="down" class="cap-action" title="标签页列表" aria-label="标签页列表" hidden></button>
     <div id="dragArea"><span id="sessionHint"></span></div>
+    <button id="paletteButton" class="cap-action" data-icon="command" title="命令面板 (Ctrl+P)" aria-label="命令面板" aria-keyshortcuts="Control+p"></button>
     <button id="newWindow" class="cap-action" data-icon="window" title="新建窗口 (Ctrl+N)" aria-label="新建窗口"></button>
     <button id="quickFile" class="cap-action" data-icon="find" title="快速预览单个文件 (Ctrl+Shift+O)" aria-label="快速预览文件"></button>
     <button id="onTop" class="cap-action" data-icon="pin" title="窗口置顶" aria-pressed="false" aria-label="窗口置顶"></button>
@@ -66,6 +69,36 @@
   </header>
   <section id="tabMenu" class="card" aria-label="标签操作" hidden></section>
 
+  <section id="desk" hidden aria-label="阅读工作区">
+    <header id="deskBar">
+      <button id="deskBack" data-icon="back" title="返回 (Esc)"><span>返回</span></button>
+      <nav id="deskNav" aria-label="工作区页面">
+        <button data-page="atlas" data-icon="local">知识地图</button>
+        <button data-page="notes" data-icon="pen">划线与批注</button>
+        <button data-page="review" data-icon="review">复习</button>
+        <button data-page="stats" data-icon="stats">阅读统计</button>
+        <button data-page="records" data-icon="history">阅读档案</button>
+      </nav>
+      <span id="deskName"></span>
+    </header>
+    <div id="deskPage"></div>
+  </section>
+  <dialog id="palette" class="card" aria-label="命令面板">
+    <label data-icon="command"><input id="commandQuery" type="text" placeholder="查找命令或跳转到工具…" autocomplete="off" spellcheck="false" role="combobox" aria-label="搜索命令" aria-autocomplete="list" aria-expanded="true" aria-controls="commandList"><kbd>Esc</kbd></label>
+    <div id="commandList" role="listbox" aria-label="可用命令"></div>
+    <footer><span id="commandCount" role="status"></span><span>↑ ↓ 选择　 Enter 执行</span></footer>
+  </dialog>
+  <dialog id="toolbarEditor" class="card" aria-label="自定义阅读工具栏">
+    <div class="dialog-heading"><h2>自定义阅读工具栏</h2><button class="icon" data-icon="x" data-close aria-label="取消"></button></div>
+    <p>拖动或用箭头排序，勾选常用工具。窄窗口中多出的工具会收进「更多」。</p>
+    <div id="toolbarChoices"></div>
+    <footer><button id="restoreBar" class="text-btn">恢复默认</button><button class="secondary" data-close>取消</button><button class="primary" id="applyBar">应用</button></footer>
+  </dialog>
+  <dialog id="pictureView" aria-label="查看图片">
+    <div><img id="picture" alt=""></div>
+    <footer><span id="pictureLabel"></span><button class="icon" data-icon="minus" id="pictureSmaller" aria-label="缩小"></button><button id="pictureFit">适应窗口</button><button class="icon" data-icon="plus" id="pictureLarger" aria-label="放大"></button><button class="icon" data-icon="x" data-close aria-label="关闭"></button></footer>
+  </dialog>
+
   <main id="home" hidden>
     <aside id="librarySide">
       <div class="brand"><svg aria-hidden="true"><use href="#leaf"/></svg>页间<span>Pageleaf</span></div>
@@ -74,6 +107,11 @@
         <button data-section="books" data-icon="library">我的书架</button>
         <button data-section="recent" data-icon="history">最近阅读</button>
         <button data-section="saved" data-icon="bookmark">我的收藏</button>
+      </nav>
+      <nav id="shelfWork" aria-label="阅读工作区" hidden>
+        <button data-command="atlas" data-icon="local">知识地图</button>
+        <button data-command="notes" data-icon="pen">划线与批注</button>
+        <button data-command="records" data-icon="stats">阅读档案</button>
       </nav>
       <section id="recentSection" hidden>
         <h2>笔记库</h2>
@@ -176,6 +214,10 @@
   </dialog>
 
   <section id="toolsMenu" class="card" hidden>
+    <div id="extraTools" hidden></div>
+    <button data-command="palette" data-icon="command">命令面板<kbd>Ctrl P</kbd></button>
+    <button data-command="toolbar" data-icon="tune">自定义工具栏</button>
+    <hr>
     <button data-command="bind" data-icon="book">编排与连续阅读</button>
     <button data-command="global" data-icon="network">全局图谱</button>
     <button data-command="atlas" data-icon="local">知识地图与时间轴</button>
@@ -202,11 +244,13 @@
       <button id="back" class="icon" data-icon="back" title="后退 (Alt+←)" aria-label="后退" disabled></button>
       <button id="forward" class="icon" data-icon="forward" title="前进 (Alt+→)" aria-label="前进" disabled></button>
       <div id="breadcrumb"></div>
+      <div id="readingTools" aria-label="常用工具" role="group">
       <button id="stackToggle" class="icon" data-icon="layers" title="堆叠阅读 (Ctrl+Shift+L)" aria-label="堆叠阅读"></button>
       <button id="bookMark" class="icon" data-icon="bookmark" title="收藏 (Ctrl+D)" aria-label="收藏"></button>
       <button id="openFind" class="icon" data-icon="find" title="页内查找 (Ctrl+F)" aria-label="页内查找"></button>
       <button id="appearance" class="icon" title="阅读样式" aria-label="阅读样式">Aa</button>
       <button id="focus" class="icon" data-icon="expand" title="专注阅读 (F11)" aria-label="专注阅读"></button>
+      </div>
       <span class="divider"></span>
       <button id="readerTools" class="icon" data-icon="more" title="图谱、批注与更多工具" aria-label="更多工具" aria-expanded="false"></button>
       <button id="toggleRight" class="icon flip" data-icon="panel" title="大纲与反链 (Ctrl+Shift+B)" aria-label="大纲与反链"></button>
@@ -345,6 +389,7 @@
     <label class="switch-row"><span>本窗口全局搜索键 · Ctrl+Alt+空格</span><input type="checkbox" id="hotkey"></label>
     <label class="switch-row"><span>静读时自动隐藏工具栏</span><input type="checkbox" id="quietTools"></label>
     <label class="switch-row"><span>减少界面动效</span><input type="checkbox" id="reduceMotion"></label>
+    <button type="button" class="row link-row" id="editToolbar"><span>自定义阅读工具栏</span><span data-icon="tune"></span></button>
     <button type="button" class="row link-row" id="resetPanes"><span>恢复默认侧栏宽度</span><span data-icon="panel"></span></button>
     <div id="systemOptions"></div>
     <button class="row link-row" id="settingsKeys"><span>键盘快捷键</span><span data-icon="right"></span></button>
@@ -363,6 +408,8 @@
   <dialog id="keysBox" class="card">
     <div class="dialog-heading"><h2>键盘快捷键</h2><button class="icon" data-icon="x" data-close aria-label="关闭"></button></div>
     <dl>
+      <dt>命令面板</dt><dd>Ctrl + P</dd>
+      <dt>返回阅读或书架</dt><dd>工作区中按 Esc</dd>
       <dt>新标签 / 关闭标签</dt><dd>Ctrl + T / W</dd>
       <dt>上一个 / 下一个标签</dt><dd>Ctrl + (Shift +) Tab</dd>
       <dt>重开关闭的标签</dt><dd>Ctrl + Shift + T</dd>

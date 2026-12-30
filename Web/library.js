@@ -2,17 +2,22 @@
 window.library=(()=>{
   const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n};
   const button=(text,fn,cls='')=>{const b=el('button',text,cls);b.onclick=fn;return b};
-  function panel(id,title){
+  function panel(id,title,page=false){
     // The native close event is queued, so a rapidly reopened panel may still have its old id.
     const previous=document.getElementById(id);
     if(previous instanceof HTMLDialogElement&&!previous.open)previous.remove();
-    const dlg=el('dialog',null,'leaf-panel');dlg.id=id;
+    const dlg=el(page?'section':'dialog',null,'leaf-panel');dlg.id=id;
     const head=el('header'),body=el('div',null,'leaf-body'),aside=el('aside'),main=el('main'),foot=el('footer');
     const out=el('output'),close=button('关闭',()=>dlg.close());
     head.append(el('h2',title),close);body.append(aside,main);foot.append(out);dlg.append(head,body,foot);
-    document.body.append(dlg);
-    dlg.addEventListener('close',()=>dlg.remove(),{once:true});
-    return {dlg,head,body,aside,main,foot,out,actions:(...nodes)=>close.before(...nodes)};
+    if(page){
+      close.remove();
+      window.workPages.show(id,dlg);
+    }else{
+      document.body.append(dlg);
+      dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+    }
+    return {dlg,head,body,aside,main,foot,out,actions:(...nodes)=>page?head.append(...nodes):close.before(...nodes)};
   }
   async function publish(out,params){
     try{out.textContent=await api('publish',params)?'已保存到所选位置':'已取消导出'}

@@ -281,7 +281,7 @@
     }
     function refresh(keep=false) {
       const v=ui.vault;
-      $('welcome').hidden=!!v;shelfBody.hidden=!v;$('shelfSections').hidden=!v;
+      $('welcome').hidden=!!v;shelfBody.hidden=!v;$('shelfSections').hidden=!v;$('shelfWork').hidden=!v;
       $('shelfIndex').hidden=!v?.indexing;
       if(!v?.indexing)$('shelfIndex').textContent='正在索引…';
       $('shelfActions').hidden=!v;$('localTag').hidden=!!v;$('sampleLink').hidden=!v;

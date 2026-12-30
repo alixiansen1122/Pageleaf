@@ -1,0 +1,166 @@
+/* Shell rhythm */
+:root {
+  --radius:7px; --surface-radius:12px;
+  --lift:0 1px 3px #10281e0d,0 9px 30px #0a20181f;
+  --ease-out:cubic-bezier(.2,.75,.32,1);
+}
+html[data-dim=true]{--lift:0 2px 7px #0004,0 13px 40px #0005}
+body{--cap-fill:color-mix(in srgb,var(--rail),var(--edge) 38%)}
+body.mica #caption{background:color-mix(in srgb,var(--cap-fill) 77%,transparent)}
+body.win-inactive #caption{color:var(--quiet)}
+#caption .cap-action{width:32px}
+#caption .glyph,.topbar .glyph,#tabMenu .glyph,#toolsMenu .glyph,#deskBar .glyph,#librarySide .glyph{stroke-width:1.7}
+#pageTabs{max-width:calc(100% - 415px)}
+#caption .current{box-shadow:0 -1px 3px #10291b08}
+#caption .current:after{content:"";position:absolute;top:0;left:14px;right:14px;border-top:2px solid var(--accent);border-radius:0 0 2px 2px}
+#caption .current .page-choose{font-weight:550}
+#caption .page-dismiss:not(:focus-visible){opacity:.65}
+#caption .page-tab:hover .page-dismiss{opacity:1}
+#caption #paletteButton{color:var(--ink)}
+#reader .topbar{min-height:47px;padding-inline:12px;gap:3px}
+#readingTools{flex:none;display:flex;align-items:center;gap:3px}
+#readingTools:has(>button:not([hidden]))+.divider{margin-inline:6px}
+#readingTools:not(:has(>button:not([hidden])))+.divider{display:none}
+#readingTools .icon,#reader .topbar .icon{width:33px;height:32px;border-radius:var(--radius)}
+#reader .topbar .icon[aria-pressed=true]{background:var(--select);color:var(--active)}
+#reader .topbar #toggleLeft,#reader .topbar #toggleRight{background:transparent}
+#reader .topbar :is(#toggleLeft,#toggleRight):hover{background:var(--inset)}
+#reader .topbar .glyph{width:17px;height:17px}
+#reader #breadcrumb{font-size:13px;gap:7px}
+#reader #breadcrumb strong{font-weight:500;color:var(--ink)}
+#toolsMenu,#tabMenu,#stylePanel{border-radius:10px;box-shadow:var(--lift);border:1px solid var(--line)}
+#toolsMenu{width:230px}
+#toolsMenu kbd{margin-left:auto}
+#extraTools{border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:4px}
+#reader .read-foot{font-size:12px}
+#librarySide #shelfSections{margin-bottom:12px}
+#librarySide #shelfWork{margin:0 0 15px;padding-top:12px;border-top:1px solid var(--line)}
+#librarySide nav{flex-shrink:0}
+#librarySide #recentList{flex-shrink:1}
+#librarySide .brand{height:75px}
+#librarySide,#left{background:color-mix(in srgb,var(--rail) 93%,var(--paper))}
+#vaultSearch{height:36px;background:var(--paper);border-color:var(--line)}
+#tree .nav-item[aria-current=true]{font-weight:550}
+#tree .nav-item[aria-current=true]:after{content:"";position:absolute;inset:7px auto 7px 0;width:3px;border-radius:3px;background:var(--accent)}
+#tree .nav-item.folder-item{font-weight:500}
+#reader:not(.fly-right) #right,#reader:not(.fly-left) #left{position:relative;inset:auto;box-shadow:none}
+.wide-trail #left:not([hidden]),.wide-trail #right:not([hidden]){display:none}
+#reader.fly-left:not(.hide-left) #left,#reader.fly-right:not(.hide-right) #right{display:flex}
+body.focus-mode #reader #workspace :is(#left,#right){display:none}
+body.reading-quiet #reader :is(.topbar,.read-foot,.aside-tools):not(:hover,:has(:focus-visible)){opacity:0}
+body.reading-quiet #reader :is(.topbar,.read-foot,.aside-tools):is(:hover,:has(:focus-visible)){opacity:1}
+#reader .topbar,#reader .read-foot,#reader .aside-tools{transition:opacity .23s var(--ease-out)}
+/* Command palette and toolbar ordering */
+#palette,#toolbarEditor,#pictureView{background:var(--paper);border-radius:var(--surface-radius);box-shadow:var(--lift);border:1px solid var(--edge)}
+#palette{padding:0;width:min(568px,88vw);margin:clamp(24px,14vh,154px) auto auto;overflow:hidden}
+#palette label,#palette footer,#toolbarEditor footer,#pictureView footer{display:flex;gap:12px;align-items:center}
+#palette label{height:57px;padding:0 20px;border-bottom:1px solid var(--line)}
+#palette label .glyph{color:var(--active);width:20px;height:20px}
+#commandQuery{font-size:16px}
+#commandList{overflow:auto;max-height:min(405px,56vh);padding:6px 7px;scroll-padding-block:6px}
+#commandList button{display:flex;align-items:center;width:100%;height:39px;gap:13px;padding:0 13px;border-radius:var(--radius);color:var(--body)}
+#commandList button span{flex:1;text-align:left}
+#commandList button .glyph{width:17px;height:17px;color:var(--quiet)}
+#commandList button:hover{background:var(--rail)}
+#commandList button[aria-selected=true],#commandList button[aria-selected=true] .glyph{background:var(--select);color:var(--active)}
+#commandList p{color:var(--quiet);text-align:center;margin:28px 0}
+#palette kbd,#toolsMenu kbd{font:12px var(--ui);color:var(--quiet);border:1px solid var(--line);padding:1px 6px;border-radius:5px;background:var(--paper)}
+#palette footer{font-size:12px;color:var(--quiet);border-top:1px solid var(--line);background:var(--rail);padding:10px 18px;justify-content:space-between}
+#toolbarEditor{width:min(476px,90vw);padding:21px 22px 16px}
+#toolbarEditor p{font-size:13px;color:var(--quiet);line-height:1.7}
+#toolbarChoices{height:min(48vh,392px);border-block:1px solid var(--line);overflow:auto;margin:15px 0;padding-block:5px}
+.tool-choice{height:41px;display:flex;align-items:center;gap:6px;padding:0 4px;border-radius:6px;cursor:grab}
+.tool-choice:before{content:"";height:16px;width:9px;margin-right:5px;background:radial-gradient(circle at 2px 2px,var(--faint) 1px, transparent 1.25px) 0 0 / 4px 5px}
+.tool-choice[data-drop=before]{box-shadow:inset 0 2px var(--accent)}
+.tool-choice[data-drop=after]{box-shadow:inset 0 -2px var(--accent)}
+.tool-choice:hover{background:var(--rail)}
+.tool-choice label{display:flex;align-items:center;gap:12px;flex:1;height:100%;cursor:pointer;color:var(--quiet)}
+.tool-choice:has(input:checked) label{color:var(--ink)}
+.tool-choice label .glyph{width:16px;height:16px}
+.tool-choice input{accent-color:var(--accent);width:15px;height:15px}
+#restoreBar{margin-right:auto}
+#pictureView{width:92vw;height:88vh;max-width:none;overflow:hidden;padding:0;background:var(--rail);color:var(--body)}
+#pictureView[open]{display:flex;flex-direction:column}
+#pictureView>div{min-height:0;flex:1;overflow:auto;display:grid;padding:12px}
+#pictureView img{margin:auto;display:block;max-width:none}
+#pictureView footer{background:var(--paper);border-top:1px solid var(--line);height:54px;padding:0 16px;flex:none}
+#pictureLabel{min-width:0;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pictureFit{padding:6px 12px}
+/* Five work pages share one navigation bar, below native tabs. */
+.working :is(#reader,#home){visibility:hidden}
+.working :is(#studyToolbar,#preview){display:none!important}
+#desk{position:absolute;inset:var(--caption) 0 0;z-index:8;display:flex;flex-direction:column;background:var(--paper)}
+#deskBar,#deskNav,#deskBar button{display:flex;align-items:center}
+#deskBar{flex:none;min-height:56px;gap:24px;padding:0 19px;border-bottom:1px solid var(--line);color:var(--quiet)}
+#deskBar .glyph{width:16px;height:16px}
+#deskBack{padding:7px 11px;font-size:13px;background:var(--rail);color:var(--body)}
+#deskNav{gap:4px;align-self:stretch}
+#deskNav button{align-self:stretch;position:relative;gap:8px;padding:0 14px;border-radius:0}
+#deskNav button[aria-current]{font-weight:600;color:var(--active)}
+#deskNav button[aria-current]:after{content:"";position:absolute;bottom:-1px;height:3px;inset-inline:12px;background:var(--accent);border-radius:3px 3px 0 0}
+#deskNav button:focus-visible{outline-offset:-6px;border-radius:10px}
+#deskName{margin-left:auto;font-size:13px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#deskPage{min-height:0;position:relative;flex:1;display:flex}
+#deskPage>.leaf-panel,#deskPage>#studyHub{display:flex;flex-direction:column;max-width:none;max-height:none;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+#deskPage .leaf-panel header{padding:18px clamp(22px,3vw,52px);gap:12px}
+#deskPage .leaf-panel header h2{font-size:22px;font-weight:600;letter-spacing:.01em}
+#deskPage .leaf-panel header button,#deskPage .leaf-panel select,#deskPage .leaf-panel header input{min-height:34px;background:var(--paper);border-color:var(--edge);font-size:13px}
+#deskPage :is(.leaf-panel header button,.leaf-panel footer button:not(.primary)):hover{background:var(--select)}
+#deskPage .leaf-panel footer{padding:11px 26px;background:var(--paper)}
+#deskPage .leaf-body>aside{padding:18px 14px;width:clamp(203px,20vw,280px)}
+#deskPage .leaf-body>aside button{font-size:14px;padding:10px 13px;margin-bottom:3px;line-height:1.5}
+#deskPage .leaf-body>aside button.selected{font-weight:600}
+#deskPage .leaf-body>main{padding:30px clamp(24px,4vw,84px) 48px}
+#deskPage .leaf-body>main>*{max-width:940px;margin-inline:auto}
+#deskPage .leaf-body>main .atlas-item{position:relative;gap:5px;padding:16px 32px 16px 10px;font-weight:500;border-radius:0;line-height:1.5}
+#deskPage .leaf-body>main .atlas-item:after{content:"";position:absolute;right:16px;top:calc(50% - 4px);width:6px;height:6px;transform:rotate(45deg);border-top:1px solid var(--quiet);border-right:1px solid var(--quiet)}
+#deskPage .atlas-item small{font-weight:400;font-size:12px}
+#deskPage #records main h1{font-family:var(--ui);font-weight:550;letter-spacing:-.015em;color:var(--ink)}
+#deskPage #records aside label{border-top:1px solid var(--line);padding-top:20px}
+#deskPage .st-main{padding:18px max(28px,calc((100vw - 975px)/2)) 24px}
+#deskPage .st-notice{z-index:1}
+#deskPage .st-entry{padding-block:20px}
+#deskPage .st-quote{font-size:17px;line-height:1.9}
+#studyHub{position:relative}
+@media(max-width:1060px){
+  #deskBar{gap:16px;padding-inline:12px}
+  #deskNav button{padding-inline:10px}
+  #deskName{display:none}
+  .shelf-toolbar{gap:7px}
+}
+@media(max-width:900px){
+  #pageTabs{max-width:calc(100% - 366px)}
+  #caption .cap-action{width:28px}
+  #deskNav button{padding-inline:8px;gap:5px;font-size:13px}
+  #deskBar{gap:12px}
+  #deskPage .leaf-panel header{padding:14px 19px}
+  #deskPage .leaf-panel header h2{font-size:19px}
+  #deskPage .leaf-body>main{padding:22px}
+  #reader .topbar,#readingTools{gap:1px}
+  #reader .topbar{padding-inline:7px}
+  #reader .topbar .icon,#readingTools .icon{width:30px}
+  #booksViewport{scroll-padding-top:12px}
+  .shelf-main{--gutter:20px}
+  #bookFromDir .glyph,.shelf-toolbar .order>.glyph{display:none}
+  .shelf-toolbar .text-btn{padding-inline:3px}
+  #librarySide .brand{font-size:20px}
+  .wide-trail #historyLane{display:none}
+  .wide-trail #stackPane{width:40%}
+}
+@media(max-height:635px){
+  #librarySide #shelfWork{display:none}
+  #librarySide #recentSection{padding-top:6px;min-height:48px}
+  #librarySide .brand{height:55px}
+  #deskBar{min-height:44px}
+  #deskPage .leaf-panel header{padding-block:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.low-motion) :is(#deskPage>section,#palette[open],#toolbarEditor[open],#pictureView[open],#home:not([hidden]),#reader:not([hidden]) #paper[data-mode=scroll] #content.turn-in){animation:surface-in .16s var(--ease-out)}
+  body:not(.low-motion):not(.sizing) #reader:not(.hide-left) #left{animation:rail-in .16s var(--ease-out)}
+  body:not(.low-motion):not(.sizing) #reader:not(.hide-right) #right{animation:rail-in .16s var(--ease-out);--rail-dx:7px}
+}
+@keyframes surface-in{from{opacity:.45;translate:0 4px}}
+@keyframes rail-in{from{opacity:.4;translate:var(--rail-dx,-7px) 0}}
+@media(forced-colors:active){
+  #deskNav button[aria-current],#commandList button[aria-selected=true],.tool-choice[data-drop]{outline:2px solid Highlight;outline-offset:-3px}
+}

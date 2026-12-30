@@ -1,4 +1,4 @@
-Pageleaf v2.3.0 dependencies
+Pageleaf v2.4.0 dependencies
 
 The MIT license of Pageleaf covers the original application files only.
 Redistributed software and notices

@@ -123,7 +123,7 @@
     if(!patch||!state||!vault||e.detail.root.toLowerCase()!==vault.root.toLowerCase())return;
     applyPeer(state,patch);applyPeer(baseline,patch);
     if(patch.marks)paint();
-    if(hub.open&&!edit.open)renderHub(true);
+    if(hub.isConnected&&!edit.open)renderHub(true);
   });
   function flush() {
     clearTimeout(saveTimer);saveTimer=0;
@@ -173,7 +173,7 @@
     const now=Date.now(), delta=now-lastPulse;lastPulse=now;
     if(!state||!session||!activePath||(!leaving&&current()!==activePath)||!focused||document.hidden||
       article.hidden||$('reader').hidden||document.body.classList.contains('shelf-on')||
-      document.querySelector('dialog[open]')||delta<=0||delta>15_000||now-lastInput>2*minutes)return;
+      document.querySelector('dialog[open], #desk:not([hidden])')||delta<=0||delta>15_000||now-lastInput>2*minutes)return;
     const item=touch(now);
     item.ms+=delta;session.ms+=delta;session.end=now;
     daily(day(now)).ms+=delta;if(!leaving)updateProgress();save(false);
@@ -333,18 +333,18 @@
   }
   function jump(path,mark=null) {
     if(!known(path)){notify('未找到源笔记。你仍可查看和导出原摘录。');return;}
-    if(hub.open)hub.close();
+    if(hub.isConnected)window.workPages.close();
     if(mark&&activePath===path&&current()===path){requestAnimationFrame(()=>reveal(mark));return;}
     pending=mark?{mark,until:Date.now()+8000}:null;
     window.reader.go(path);
   }
 
   // Selection tools and editor. Nothing from the vault is inserted as HTML.
-  const toolbar=el('div','st-toolbar'), hub=el('dialog','st-dialog'), edit=el('dialog','st-dialog st-editor');
+  const toolbar=el('div','st-toolbar'), hub=el('section','st-dialog'), edit=el('dialog','st-dialog st-editor');
   toolbar.id='studyToolbar';toolbar.hidden=true;toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','摘录选中内容');
   hub.id='studyHub';hub.setAttribute('aria-label','阅读笔记与复习');
   edit.id='studyEdit';edit.setAttribute('aria-labelledby','studyEditTitle');
-  document.body.append(toolbar,hub,edit);
+  document.body.append(toolbar,edit);
   let selection=null, dragging=false, selectionTimer=0;
   function hideToolbar(clear=false) {
     clearTimeout(selectionTimer);selection=null;toolbar.hidden=true;
@@ -366,7 +366,7 @@
     const i=state.marks.findIndex(x=>x.id===mark.id);
     if(i<0)state.marks.unshift(mark);else state.marks[i]=mark;
     save();paint();
-    if(hub.open)renderHub(true);
+    if(hub.isConnected)renderHub(true);
   }
   function openToolbar(anchor,existing,rect) {
     selection=anchor;toolbar.replaceChildren();
@@ -390,7 +390,7 @@
     toolbar.style.top=bounded(rect.top>h+14?rect.top-h-10:rect.bottom+10,8,Math.max(8,innerHeight-h-8))+'px';
   }
   function inspectSelection() {
-    if(!activePath||!state||dragging||current()!==activePath||document.querySelector('dialog[open]'))return;
+    if(!activePath||!state||dragging||current()!==activePath||document.querySelector('dialog[open], #desk:not([hidden])'))return;
     const sel=window.getSelection();
     if(!sel?.rangeCount||sel.isCollapsed||!article.contains(sel.anchorNode)||!article.contains(sel.focusNode)){
       if(selection)hideToolbar();return;
@@ -412,7 +412,7 @@
   }
   function queueSelection(){
     clearTimeout(selectionTimer);
-    if(!dragging&&!document.querySelector('dialog[open]'))selectionTimer=setTimeout(inspectSelection,90);
+    if(!dragging&&!document.querySelector('dialog[open], #desk:not([hidden])'))selectionTimer=setTimeout(inspectSelection,90);
   }
   toolbar.addEventListener('pointerdown',e=>e.preventDefault());
   document.addEventListener('pointerdown',e=>{
@@ -435,7 +435,7 @@
   },{passive:true});
   window.addEventListener('resize',()=>hideToolbar());
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&(!toolbar.hidden||reattach)&&!document.querySelector('dialog[open]')){
+    if(e.key==='Escape'&&(!toolbar.hidden||reattach)&&!document.querySelector('dialog[open], #desk:not([hidden])')){
       e.preventDefault();e.stopPropagation();reattach=null;hideToolbar(true);
     }
   },true);
@@ -499,12 +499,12 @@
     if(found){
       const remove=tool('删除划线及其批注和卡片','remove',()=>{
         if(!removeArmed){removeArmed=true;warning.textContent='再次点击删除，即可移除这条划线、批注和关联卡片。';return;}
-        close();state.marks=state.marks.filter(m=>m.id!==mark.id);save();paint();if(hub.open)renderHub(true);
+        close();state.marks=state.marks.filter(m=>m.id!==mark.id);save();paint();if(hub.isConnected)renderHub(true);
       },'st-danger');
       remove.id='studyDelete';footer.append(remove);
       if(current()&&known(current()))footer.append(btn('重新定位','locate',()=>{
         const path=known(mark.path)?mark.path:current();
-        reattach={...mark,path};close();if(hub.open)hub.close();
+        reattach={...mark,path};close();if(hub.isConnected)window.workPages.close();
         if(current()!==path)window.reader.go(path);
         message('请在正文中重新选取这条划线。按 Esc 取消。');
       }));
@@ -515,26 +515,16 @@
     edit.onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'&&!e.isComposing){e.preventDefault();commitEdits();}};
   }
 
-  // A shared dialog keeps filters, keyboard focus and notices inside the modal layer.
-  const tabs=el('nav','st-tabs'),main=el('div','st-main'),notice=el('div','st-notice');
+  const main=el('div','st-main'),notice=el('div','st-notice');
   main.id='studyMain';notice.hidden=true;notice.setAttribute('role','status');
-  const panelTop=el('header','st-head',tabs,tool('关闭','x',()=>hub.close()));
-  hub.append(panelTop,main,notice);
-  for(const [key,label] of Object.entries(labels)){
-    const b=btn(label,key,()=>open(key),'st-tab');b.dataset.section=key;tabs.append(b);
-  }
-  hub.addEventListener('click',e=>{
-    if(e.target!==hub)return;
-    const r=hub.getBoundingClientRect();
-    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)hub.close();
-  });
+  hub.append(main,notice);
   for(const d of [hub,edit])d.addEventListener('close',()=>{
     lastPulse=lastInput=Date.now();
     if(!d.open&&d===edit)d.replaceChildren();
   });
   let noticeTimer=0;
   function notify(text) {
-    if(!hub.open){message(text);return;}
+    if(!hub.isConnected){message(text);return;}
     clearTimeout(noticeTimer);notice.hidden=false;notice.textContent=text;
     noticeTimer=setTimeout(()=>notice.hidden=true,3500);
   }
@@ -542,13 +532,11 @@
     if(!state||!Object.hasOwn(labels,key))return;
     pulse();updateProgress();hideToolbar(true);section=key;
     activeCard='';flipped=false;notice.hidden=true;renderHub();
-    if(!hub.open)hub.showModal();
-    tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    window.workPages.show(key,hub);
   }
   function renderHub(keepPosition=false) {
     if(!state)return;
     const pos=keepPosition?main.scrollTop:0;
-    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.section===section));
     main.replaceChildren();
     if(section==='notes')showNotes();
     if(section==='stats')showStats();
@@ -874,7 +862,7 @@
     if(waiting){
       clearTimeout(reviewTimer);
       reviewTimer=setTimeout(()=>{
-        if(hub.open&&section==='review'&&!edit.open&&!flipped)renderHub(true);
+        if(hub.isConnected&&section==='review'&&!edit.open&&!flipped)renderHub(true);
       },Math.min(86_400_000,waiting.card.due-now+100));
     }
   }
@@ -886,7 +874,7 @@
     dirty=false;pdfPending=pending=undo=reattach=session=model=null;
     query=activePath=activeCard='';filter=type='all';statTab='trail';flipped=false;
     state=vault=baseline=null;files.clear();clearRanges();hideToolbar();
-    if(hub.open)hub.close();if(edit.open)edit.close();
+    if(hub.isConnected)window.workPages.close();if(edit.open)edit.close();
     main.replaceChildren();toolbar.replaceChildren();edit.replaceChildren();
   }
   function bind() {
@@ -915,7 +903,7 @@
     if(!state||!Array.isArray(e.detail?.files)||e.detail.root&&e.detail.root!==vault.root)return;
     files=new Map(e.detail.files.map(n=>[n.path,n]));
     if(!known(activePath)){activePath='';session=null;model=null;clearRanges();hideToolbar();}
-    if(hub.open)renderHub(true);
+    if(hub.isConnected)renderHub(true);
   });
   async function mergeArchive(source,added,known){
     const boundedNumber=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<1e15?n:0;

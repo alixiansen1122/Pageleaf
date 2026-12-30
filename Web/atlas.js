@@ -2,12 +2,15 @@
 window.atlas=async()=>{
   const {panel,button,el}=window.library,v=reader.vault;
   if(!v||v.indexing)return reader.toast('请等待索引完成。');
-  const {dlg,aside,main,out,actions}=panel('atlas','知识地图');
+  const {dlg,aside,main,out,actions}=panel('atlas','知识地图',true);
   const choose=el('select'),q=el('input');
   q.placeholder='筛选笔记与目录';q.type='search';
   for(const label of ['文件夹','标签','创建时间轴','最近修改','阅读轨迹','枢纽笔记','孤立笔记','同名笔记','失效内链'])choose.add(new Option(label,label));
-  actions(choose,q);dlg.showModal();out.textContent='正在读取关联…';
-  const data=await api('graph'),files=new Map(v.files.map(f=>[f.path,f]));
+  choose.setAttribute('aria-label','分组方式');q.setAttribute('aria-label',q.placeholder);actions(choose,q);out.textContent='正在读取关联…';
+  let data;
+  try{data=await api('graph')}catch(e){out.textContent=e.message;return}
+  if(!dlg.isConnected||reader.vault!==v)return;
+  const files=new Map(v.files.map(f=>[f.path,f]));
   const nodes=new Map(data.map(n=>[n.path,{...n,...files.get(n.path),refs:0}]));
   const names=new Map();
   for(const node of nodes.values()){
@@ -16,7 +19,7 @@ window.atlas=async()=>{
     for(const to of node.targets)if(nodes.has(to))nodes.get(to).refs++;
   }
   function inspect(n){
-    const row=button(n.title,()=>{dlg.close();reader.go(n.path)},'atlas-item');
+    const row=button(n.title,()=>{window.workPages.close();reader.go(n.path)},'atlas-item');
     row.title=n.path;
     row.append(el('small',n.path+'　·　被引用 '+n.refs+'　·　出链 '+n.targets.length));
     return row;

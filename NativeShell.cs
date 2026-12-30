@@ -77,9 +77,18 @@ public sealed partial class ReaderWindow
 
     private object WindowInfo()=>new {maximized=WindowState==WindowState.Maximized,topmost=Topmost,
         active=IsActive,backdrop,full,nativeDrag};
+    private void TintFrame()
+    {
+        if(!OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))return;
+        // DWMWA_BORDER_COLOR uses COLORREF. Let Windows provide the inactive/high contrast border.
+        int color=IsActive&&!SystemParameters.HighContrast&&!full
+            ? edge.R | (edge.G<<8) | (edge.B<<16) : -1;
+        SetAttribute(34,color);
+    }
     private void FrameState()
     {
         if(closed)return;
+        TintFrame();
         Web.Margin=new Thickness(full||WindowState==WindowState.Maximized?0:5);
         if(Started.Task.IsCompletedSuccessfully)Send(new{@event="windowState",detail=WindowInfo()});
     }
@@ -91,6 +100,7 @@ public sealed partial class ReaderWindow
         if(hex.Length==7 && hex[0]=='#'&&int.TryParse(hex.AsSpan(1),System.Globalization.NumberStyles.HexNumber,null,out int rgb)){
             edge=Color.FromRgb((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb);
             if(!backdrop)Background=new SolidColorBrush(edge);
+            TintFrame();
         }
         var title=ReaderStore.Param(data,"title");
         Title=(title.Length>0?title[..Math.Min(180,title.Length)]:"Pageleaf")+"  ·  页间";

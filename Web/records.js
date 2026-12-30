@@ -1,7 +1,7 @@
 'use strict';
 window.records=()=>{
   const {el,panel,button,publish}=library;
-  const {dlg,main,aside,out,foot,actions}=panel('records','阅读档案');
+  const {dlg,main,aside,out,foot,actions}=panel('records','阅读档案',true);
   window.dispatchEvent(new Event('flushPosition'));
   const v=reader.vault,study=v.study,days=study.days;
   const now=new Date(),day=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -45,7 +45,7 @@ window.records=()=>{
     for(const t of study.trail)if(day(new Date(t.start))>=from)visit.set(t.path,(visit.get(t.path)||0)+t.ms);
     main.append(el('h3','本期阅读排行 · 最近 1,200 次打开记录'));
     function link(p,txt){
-      const b=button(txt,()=>{dlg.close();reader.go(p)},'atlas-item');b.title=p;main.append(b);
+      const b=button(txt,()=>{window.workPages.close();reader.go(p)},'atlas-item');b.title=p;main.append(b);
     }
     for(const [p,ms] of [...visit].sort((a,b)=>b[1]-a[1]).slice(0,10))link(p,p+'　·　'+Math.round(ms/60000)+' 分钟');
     const old=study.trail.filter(t=>day(new Date(t.start)).slice(-5)===today.slice(-5)&&day(new Date(t.start))<today);
@@ -103,5 +103,5 @@ window.records=()=>{
   }
   actions(button('年度海报',poster),button('导出 CSV',csv));
   foot.append(button('从备份合并',restore),button('备份 JSON',backup,'primary'));
-  draw();dlg.showModal();
+  draw();
 };

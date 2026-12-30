@@ -83,7 +83,7 @@
       const to=clamp(x+delta*fn,0,maximum());
       if(Math.abs(x-to)<.5)return false;
       motion?.cancel();position(to);
-      const effect=ui.prefs.reduceMotion?'none':ui.prefs.turn;
+      const effect=ui.prefs.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches?'none':ui.prefs.turn;
       if(animated&&effect!=='none'&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
         const shift=paged()?'translateX('+(pageDir*18)+'px)':'translateY('+(pageDir*22)+'px)';
         motion=spread.animate([{opacity:effect==='fade'?.18:.6,transform:effect==='slide'?shift:'none'},{opacity:1,transform:'none'}],{duration:200,easing:'cubic-bezier(.22,.67,.3,1)'});

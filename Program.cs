@@ -254,6 +254,13 @@ public sealed partial class ReaderWindow : Window
             object? value;
             switch(method)
             {
+                case "copyText":
+                    var textToCopy=ReaderStore.Param(data,"text");
+                    if(textToCopy.Length is 0 or > 4_000_000)throw new IOException("请复制较短的文字。");
+                    try{System.Windows.Clipboard.SetText(textToCopy);}
+                    catch(System.Runtime.InteropServices.ExternalException){throw new IOException("剪贴板正忙，请稍后再试。");}
+                    value=true;
+                    break;
                 case "drop":
                     var drop=e.AdditionalObjects.OfType<CoreWebView2File>().FirstOrDefault();
                     if(drop!=null){

@@ -6,9 +6,26 @@
 
 ![阅读页，正文左右分别是文件树与大纲](docs/images/reader.png)
 
-## 2.3.0 阅读指南
+## 2.4.0 阅读指南
 
-[下载离线安装包](https://github.com/alixiansen1122/Pageleaf/releases/download/v2.3.0/Pageleaf-2.3.0-win-x64-Setup.exe) · [下载便携版](https://github.com/alixiansen1122/Pageleaf/releases/download/v2.3.0/Pageleaf-2.3.0-win-x64.zip) · [上一正式版 1.6.0](https://github.com/alixiansen1122/Pageleaf/releases/tag/v1.6.0)
+[下载离线安装包](https://github.com/alixiansen1122/Pageleaf/releases/download/v2.4.0/Pageleaf-2.4.0-win-x64-Setup.exe) · [下载便携版](https://github.com/alixiansen1122/Pageleaf/releases/download/v2.4.0/Pageleaf-2.4.0-win-x64.zip) · [上一正式版 2.3.0](https://github.com/alixiansen1122/Pageleaf/releases/tag/v2.3.0)
+
+### 2.4 新增的阅读工具
+
+按 **Ctrl+P** 或点击标题栏里的命令图标，输入「双页」「成书」「备份」等关键词。上下键选中命令，回车执行，Esc 退出。**Ctrl+K** 仍然搜索笔记。命令会随当前页面和笔记库状态变化。
+
+| 命令面板 | 自定义阅读工具栏 |
+| --- | --- |
+| ![命令面板](docs/images/palette.png) | ![工具栏编辑器](docs/images/toolbar.png) |
+
+- 在阅读工具栏空白处点击右键，或从设置进入「自定义阅读工具栏」。勾选常用操作，拖动或使用上下箭头排序，应用后在本机保存。较窄的窗口会把多余按钮移到「更多」。
+- 在双链上右键可复制双链、并排阅读或另开窗口。在文件树中可复制相对路径、收藏笔记或将目录编成书。右键点击插图可放大，选中文字后可复制或在库内搜索。
+- 在书架侧栏、命令面板或「更多」中进入知识地图、划线与批注、复习、阅读统计或阅读档案。工作区上方可以切换页面，按 Esc 或单击返回按钮回到先前位置。
+- 设置中可开启静读时自动隐藏工具栏，约三秒后淡出，移动鼠标即可显示。启用「减少界面动效」可关闭切页和侧栏动画。
+
+![知识地图独立工作页](docs/images/atlas.png)
+
+### 之前的开发版本
 
 | 开发版本 | 在哪里试用 |
 | --- | --- |
@@ -43,7 +60,7 @@ Ctrl+N 新建窗口，Ctrl+Shift+N 在新窗口阅读当前文章。窗口可以
 ## 从这里开始
 
 - **离线安装包**　下载以 `Setup.exe` 结尾的文件。内含 .NET 桌面运行时和 Microsoft Edge WebView2 离线安装程序。安装时可分别勾选资源管理器文件夹和文件右键菜单。
-- **便携版**　解压 `Pageleaf-2.3.0-win-x64.zip` 到可写目录，保持整个目录完整，运行 `Pageleaf.exe`。此版本需要电脑已有 WebView2。请把程序与数据放在笔记库外。
+- **便携版**　解压 `Pageleaf-2.4.0-win-x64.zip` 到可写目录，保持整个目录完整，运行 `Pageleaf.exe`。此版本需要电脑已有 WebView2。请把程序与数据放在笔记库外。
 - 首次运行，点击封面试读内置的 19 篇自然观察笔记，或按 **Ctrl+O** 选择自己的本地库。无需导入，原有文件夹结构保持不变。打开新库后，点封面进入文件夹，点“整目录阅读”按章节浏览。
 - 程序和安装包目前没有 Windows Authenticode 发行者签名。发行页附有 SHA-256 摘要与独立的 ECDSA 签名清单。“设置 → 关于页间”中可手动检查发行版本或校验下载文件。检查时从 GitHub 读取最新清单，不会自动安装。
 
@@ -96,6 +113,7 @@ DOCX、EPUB、Canvas、Excalidraw 与查询语言采用只读子集，复杂布�
 | 按键 | 功能 |
 | --- | --- |
 | Ctrl+O / Ctrl+Shift+H | 选择库 / 切换书架与正文 |
+| Ctrl+P | 查找并执行命令 |
 | Ctrl+K / Ctrl+F / F3 | 全库搜索 / 页内查找 / 下一处 |
 | Alt+← 或 → | 后退或前进 |
 | Ctrl+Shift+L / Ctrl+J | 双链叠放 / 自动阅读 |

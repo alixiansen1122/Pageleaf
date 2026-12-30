@@ -30,7 +30,7 @@ window.createDesktop=(ui,host)=>{
   $('winMax').onclick=()=>command('maximize');
   $('winClose').onclick=()=>command('close');
   $('onTop').onclick=()=>command('pin');
-  $('windowBrand').onclick=()=>ui.vault?host.toggleShelf():ui.openVault();
+  $('windowBrand').onclick=()=>{window.workPages.close();ui.vault?host.toggleShelf():ui.openVault()};
   function newWindow(path='',anchor='',ratio=null){
     window.dispatchEvent(new Event('flushPosition'));
     return command('new',{path,anchor,ratio});
@@ -121,6 +121,7 @@ window.createDesktop=(ui,host)=>{
   async function choose(item,insert=false){
     hideMenu();
     if(!item||busy||host.loading()||!ui.vault)return false;
+    if(item===active&&window.workPages.active()){window.workPages.close();return true}
     if(item===active){if(ui.shelfVisible()&&ui.current)host.toggleShelf();return true}
     if(insert&&tabs.length>=80){ui.toast('最多同时打开 80 个标签页。');return false}
     busy=true;
@@ -181,7 +182,7 @@ window.createDesktop=(ui,host)=>{
     menu.hidden=false;
     menu.style.left=Math.max(6,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';
     menu.style.top=Math.max(6,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';
-    menu.querySelector('button')?.focus({preventScroll:true});
+    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   }
   function context(item,x,y){
     hideMenu();
@@ -211,11 +212,11 @@ window.createDesktop=(ui,host)=>{
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tabMenu,#tabList'))hideMenu()});
   window.addEventListener('blur',hideMenu);
   function targetFor(e){
-    const node=e.target.closest('#tree [data-path],#backlinks [data-path],#content a[data-path],#stackArticle a[data-path],#results [data-path],#books [data-book]');
+    const node=e.target.closest('#tree [data-path],#backlinks [data-path],#content a[data-path],#stackArticle a[data-path],#historyLane a[data-path],#results [data-path],#books [data-book]');
     if(!node||!ui.vault)return;
     const path=node.dataset.path??node.dataset.book;
     if(!host.file(path))return;
-    return {path,anchor:node.dataset.anchor||''};
+    return {path,anchor:node.dataset.anchor||'',node};
   }
   function follow(e){
     if(e.button!==1&&!e.ctrlKey)return;
@@ -227,16 +228,68 @@ window.createDesktop=(ui,host)=>{
   document.addEventListener('click',follow,true);
   document.addEventListener('auxclick',follow,true);
   document.addEventListener('mousedown',e=>{if(e.button===1&&targetFor(e))e.preventDefault()},true);
+  const copyText=async text=>{
+    try{await window.api('copyText',{text});ui.toast('已复制')}
+    catch(e){ui.toast(e.message||'无法访问剪贴板，请稍后重试。')}
+  };
   document.addEventListener('contextmenu',e=>{
-    const dest=targetFor(e);if(!dest||document.querySelector('dialog[open]'))return;
-    e.preventDefault();hideMenu();
-    row('在新标签中打开','plus',()=>open(dest.path,dest.anchor),'Ctrl 单击');
-    row('在新窗口中打开','window',()=>newWindow(dest.path,dest.anchor));
-    place(e.clientX,e.clientY);
+    if(e.defaultPrevented||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+    const target=e.target,link=target.closest('.prose a'),dest=targetFor(e),dir=target.closest('#tree [data-folder]');
+    const img=target.closest('.prose img'),area=target.closest('#content,#stackArticle,#historyLane');
+    const selection=window.getSelection(),text=area&&area.contains(selection?.anchorNode)?selection.toString().trim():'';
+    if(!dest&&!dir&&!area&&!target.closest('.topbar'))return;
+    e.preventDefault();hideMenu();ui.interrupt();
+    if(text){
+      row('复制选中文字','copy',()=>copyText(text),'Ctrl C');
+      row('在库中搜索','search',()=>{
+        $('vaultSearch').click();$('searchInput').value=text.slice(0,180);
+        $('searchInput').dispatchEvent(new Event('input'));
+      });
+    }else if(img){
+      row('放大查看','image',()=>window.showPicture(img));
+      if(img.alt)row('复制图片说明','copy',()=>copyText(img.alt));
+    }else if(dir){
+      const path=dir.dataset.folder;
+      row(dir.getAttribute('aria-expanded')==='true'?'折叠文件夹':'展开文件夹','folderOpen',()=>dir.click());
+      row('将此目录编成书','book',()=>window.library.bind(path));
+      row('复制相对路径','copy',()=>copyText(path));
+    }else if(dest){
+      const {path,anchor}=dest;
+      row('打开','file',()=>ui.go(path,anchor));
+      row('在新标签中打开','plus',()=>open(path,anchor),'Ctrl 单击');
+      row('在新窗口中打开','window',()=>newWindow(path,anchor));
+      if(!ui.shelfVisible()&&ui.current?.path!==path&&ui.current&&/\.md$/i.test(ui.current.path))
+        row('在旁边阅读','layers',()=>ui.openLink(dest.node,false,true));
+      menu.append(document.createElement('hr'));
+      row(ui.vault.bookmarks.includes(path)?'取消收藏':'加入收藏','bookmark',()=>ui.bookmark(path));
+      row('复制双链','link',()=>copyText('[['+path.replace(/\.md$/i,'')+(anchor?'#'+anchor.replace(/^#/,''):'')+']]'));
+      row('复制相对路径','copy',()=>copyText(path));
+    }else if(link?.dataset.url){
+      row('在浏览器中打开','exit',()=>ui.openLink(link));
+      row('复制链接地址','link',()=>copyText(link.dataset.url));
+    }else if(area){
+      const code=target.closest('pre');
+      if(code)row('复制代码','copy',()=>copyText(code.innerText));
+      row('页内查找','find',()=>$('openFind').click(),'Ctrl F');
+      row('阅读样式','style',()=>$('appearance').click());
+      row(body.classList.contains('focus-mode')?'退出专注':'专注阅读','expand',()=>$(body.classList.contains('focus-mode')?'leaveFocus':'focus').click(),'F11');
+      row('划线与批注','pen',()=>window.study.open('notes'));
+      row('命令面板','command',()=>$('paletteButton').click(),'Ctrl P');
+    }else row('自定义阅读工具栏','tune',()=>$('editToolbar').click());
+    if(menu.children.length)place(e.clientX,e.clientY);
   });
   document.addEventListener('keydown',e=>{
     if(e.isComposing||e.defaultPrevented||document.querySelector('dialog[open]'))return;
-    if(!menu.hidden&&e.key==='Escape'){e.preventDefault();hideMenu();return}
+    if(window.workPages.active()&&e.ctrlKey&&e.key.toLowerCase()==='w'&&!e.shiftKey)return;
+    if(!menu.hidden){
+      if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();hideMenu();return}
+      if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+        e.preventDefault();
+        const buttons=[...menu.querySelectorAll('button:not(:disabled)')],i=buttons.indexOf(document.activeElement);
+        const index=e.key==='Home'?0:e.key==='End'?buttons.length-1:i+(e.key==='ArrowUp'?-1:1);
+        buttons[(index+buttons.length)%buttons.length]?.focus();return;
+      }
+    }
     let action;
     if(e.target.closest?.('#pageTabs')&&['ArrowLeft','ArrowRight'].includes(e.key)){
       const delta=e.key==='ArrowLeft'?-1:1;
@@ -290,11 +343,12 @@ window.createDesktop=(ui,host)=>{
   function quiet(){
     clearTimeout(quietTimer);body.classList.remove('reading-quiet');
     if(ui.prefs.quietTools)quietTimer=setTimeout(()=>{
-      if(ui.current&&!ui.shelfVisible()&&!document.querySelector('dialog[open],.topbar:hover,.topbar:focus-within,#stylePanel:not([hidden]),#toolsMenu:not([hidden])'))
+      if(ui.current&&!ui.shelfVisible()&&!window.workPages.active()&&!document.querySelector('dialog[open],.topbar:hover,.topbar:has(:focus-visible),#stylePanel:not([hidden]),#toolsMenu:not([hidden]),#tabMenu:not([hidden])'))
         body.classList.add('reading-quiet');
     },3000);
   }
-  for(const event of ['pointermove','pointerdown','keydown'])window.addEventListener(event,quiet,{passive:true});
+  for(const event of ['pointermove','pointerdown','keydown','deskClosed','shelfVisibility'])window.addEventListener(event,quiet,{passive:true});
+  document.addEventListener('close',quiet,true);
   function sync(){
     for(const key of ['quietTools','reduceMotion','restoreTabs'])$(key).checked=ui.prefs[key];
     body.classList.toggle('low-motion',ui.prefs.reduceMotion);quiet();applyPanes();title();
@@ -312,5 +366,5 @@ window.createDesktop=(ui,host)=>{
     render();quiet();
     if(!host.loading())persist();
   });
-  return {reset,sync,persist,capture,open,newWindow,render};
+  return {reset,sync,persist,capture,open,newWindow,render,hideMenu};
 };

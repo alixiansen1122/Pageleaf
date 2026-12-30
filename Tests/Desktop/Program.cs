@@ -41,7 +41,7 @@ class DesktopTest
         throw new Exception("Timeout "+msg+" → "+check);
     }
     static async Task Shot(string file){
-        if(Environment.GetEnvironmentVariable("PAGELEAF_QUICK")=="1" && file is not ("volume" or "failure"))return;
+        if(Environment.GetEnvironmentVariable("PAGELEAF_QUICK")=="1" && file!="failure")return;
         await Task.Delay(260);
         using var stream=File.Create(Path.Combine(output,file+".png"));
         await w.Web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
@@ -87,6 +87,107 @@ class DesktopTest
         await second.Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#bookMark').click()");
         await Until("!reader.vault.bookmarks.includes('观测手记.md')","bookmark removal synchronized");
         second.Close();
+    }
+    static async Task Interface(){
+        await Js("""
+            window.keyTest=(key,ctrlKey=false,node=document)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey,bubbles:true,cancelable:true}));
+            window.contextTest=s=>$t(s).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:220,clientY:224}));
+            keyTest('p',true)
+            """);
+        await Until("$t('#palette').open && $t('#commandList').children.length>20","Ctrl+P command palette");
+        await Js("keyTest('ArrowDown',false,$t('#commandQuery'))");
+        await Until("$t('#cmd-atlas').getAttribute('aria-selected')==='true'","command keyboard navigation");
+        await Shot("palette");
+        await Js("typeTest('#commandQuery','地图');keyTest('Enter',false,$t('#commandQuery'))");
+        await Until("$t('#desk').dataset.page==='atlas' && $t('#atlas .atlas-item') && $t('#reader').inert && !$t('dialog[open]')","map workspace");
+        await Click("#deskNav [data-page=records]");
+        await Until("$t('#records') && !$t('#atlas')","switch work page");
+        await Click("#deskNav [data-page=notes]");
+        await Until("$t('#studySearch') && !$t('#records')","work page annotations");
+        await Js("keyTest('Escape')");
+        await Until("$t('#desk').hidden && !$t('#reader').inert && reader.current.title==='夏季大三角'","return to reader");
+        await Js("keyTest('k',true)");
+        await Until("$t('#searchBox').open && !$t('#palette').open","Ctrl+K remains note search");
+        await Js("$t('#searchBox').close();keyTest('k',true);typeTest('#searchInput','光年')");
+        await Until("$t('#results button[data-path=\"观测手记.md\"]')","search after immediate reopen");
+        await Js("$t('#searchBox').close();contextTest('.topbar')");
+        await Click("#tabMenu button");
+        await Until("$t('#toolbarEditor').open && $t('#toolbarChoices input:checked')","custom toolbar");
+        await Js("""
+            (()=>{
+              const transfer=new DataTransfer(),from=$t('#toolbarChoices [data-tool=notes]'),to=$t('#toolbarChoices [data-tool=stackToggle]');
+              for(const [target,type] of [[from,'dragstart'],[to,'dragover'],[to,'drop'],[from,'dragend']])
+                target.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:transfer}));
+            })()
+            """);
+        await Until("$t('#toolbarChoices').firstChild.dataset.tool==='notes'","tool drag and drop");
+        await Click("#restoreBar");
+        await Click("#toolbarChoices [data-tool=atlas] input");
+        await Click("#toolbarChoices [data-tool=openFind] input");
+        await Click("#toolbarChoices [data-tool=bookMark] button:first-of-type");
+        await Shot("toolbar");
+        await Click("#applyBar");
+        await Until("$t('#readingTools').firstElementChild.id==='bookMark' && $t('#openFind').hidden && !$t('#readingTools [data-tool=atlas]').hidden","reorder, show and hide tools");
+        await Click("#readingTools [data-tool=atlas]");
+        await Until("$t('#atlas .atlas-item')","custom shortcut");
+        await Click("#deskBack");
+        await Js("contextTest('#content img')");
+        await Click("#tabMenu button");
+        await Until("$t('#pictureView').open && $t('#picture').naturalWidth>0","image preview");
+        await Js("window.originalWidth=$t('#picture').width");
+        await Click("#pictureLarger");
+        await Until("$t('#picture').width>originalWidth","zoom picture");
+        await Js("$t('#pictureView').close();contextTest('#content a[data-path]')");
+        await Until("$t('#tabMenu').textContent.includes('复制双链')","link context");
+        await Shot("context");
+        await Js("""
+            window.savedBridge=window.api;
+            window.api=(m,p)=>{if(m==='copyText'){window.clipTest=p.text;return Promise.resolve(true)}return savedBridge(m,p)};
+            Array.from($t('#tabMenu').children).find(b=>b.innerText.includes('复制双链')).click();
+            """);
+        await Until("window.clipTest?.startsWith('[[') && clipTest.endsWith(']]')","copy wiki link without changing system clipboard");
+        await Js("window.api=savedBridge;contextTest('#tree .folder-item')");
+        await Until("$t('#tabMenu').textContent.includes('编成书')","directory context");
+        await Js("keyTest('Escape');contextTest('#tree .doc-item')");
+        await Until("$t('#tabMenu').textContent.includes('相对路径')","file context");
+        await Js("keyTest('Escape');contextTest('#content h1')");
+        await Until("$t('#tabMenu').textContent.includes('阅读样式')","text context");
+        await Js("""
+            keyTest('Escape');
+            const s=getSelection(),range=document.createRange();
+            range.selectNodeContents($t('#content h1'));s.removeAllRanges();s.addRange(range);
+            contextTest('#content h1');
+            """);
+        await Until("$t('#tabMenu').textContent.includes('在库中搜索')","selection context");
+        await Js("getSelection().removeAllRanges();keyTest('Escape')");
+        await Click("#editToolbar");
+        await Js("document.querySelectorAll('#toolbarChoices input:not(:checked)').forEach(n=>n.click())");
+        await Click("#applyBar");
+        w.Width=745;
+        await Until("innerWidth<780 && $t('#reader').classList.contains('fly-left') && $t('.topbar').scrollWidth<=$t('.topbar').clientWidth","narrow reading layout");
+        await Click("#readerTools");
+        await Until("$t('#extraTools').childElementCount>0 && !$t('#extraTools').hidden","toolbar overflow");
+        await Click("#readerTools");
+        await Click("#goHome");
+        await Until("!$t('#home').hidden && $t('.shelf-toolbar').scrollWidth<=$t('.shelf-toolbar').clientWidth+1","narrow shelf");
+        await Shot("narrow");
+        await Click("#shelfWork [data-command=notes]");
+        await Until("$t('#studySearch') && $t('#deskNav').getBoundingClientRect().right<=innerWidth","narrow work page");
+        await Click("#deskBack");
+        await Click("#continueReading");
+        w.Width=1366;
+        await Until("innerWidth>1230 && $t('#home').hidden && !$t('#reader').classList.contains('fly-left')","restore wide layout");
+        await Click("#editToolbar");await Click("#restoreBar");await Click("#applyBar");
+        await Until("reader.prefs.toolbar.length===5 && !$t('#openFind').hidden","restore default toolbar");
+        await Click("#quietTools");
+        await Js("$t('#scroller').focus();document.dispatchEvent(new Event('pointermove',{bubbles:true}))");
+        await Until("document.body.classList.contains('reading-quiet')","auto hide controls");
+        await Js("document.dispatchEvent(new Event('pointermove',{bubbles:true}))");
+        await Until("!document.body.classList.contains('reading-quiet')","wake toolbar");
+        await Click("#quietTools");
+        await Click("#reduceMotion");
+        await Until("getComputedStyle($t('.topbar')).transitionDuration==='0s'","reduced motion");
+        await Click("#reduceMotion");
     }
     static async Task ReadingTools(){
         await Click("#goHome");
@@ -147,10 +248,10 @@ class DesktopTest
         await Click("#studySave");
         await Until("!$t('#studyEdit').open","annotation save");
         await Js("window.study.open('notes')");
-        await Until("$t('#studyHub[open] [data-mark]') && $t('#studyMain').innerText.includes('晴夜观察记录')","annotation list");
+        await Until("$t('#desk #studyHub [data-mark]') && $t('#studyMain').innerText.includes('晴夜观察记录')","annotation list");
         await Shot("notes");
         await Js("window.study.open('stats')");
-        await Until("$t('#studyHub[open] #studyHeatmap')","reading statistics");
+        await Until("$t('#desk #studyHub #studyHeatmap')","reading statistics");
         await Shot("stats");
         await Js("window.study.open('review')");
         await Until("$t('#studyReveal')","study card due");
@@ -159,7 +260,7 @@ class DesktopTest
         await Shot("review");
         await Click("#studyMain [data-rating=good]");
         await Until("!$t('#studyMain [data-rating=good]')","card rescheduled");
-        await Js("$t('#studyHub').close()");
+        await Js("window.workPages.close()");
     }
     static async Task Formats(string root){
         await Js("window.reader.openVault("+JsonSerializer.Serialize(root)+",true)");
@@ -275,11 +376,13 @@ class DesktopTest
         await Until("$t('#backlinks').children.length>=3 && $t('#outline').children.length>1","backlinks and outline");
         await TabsAndWindows();
         await Shot("reader");
+        await Interface();
         await ReadingTools();
         await Js("window.atlas()");
         await Until("$t('#atlas .atlas-item')","atlas folders");
+        await Js("$t('#atlas select').value='枢纽笔记';$t('#atlas select').dispatchEvent(new Event('change'))");
         await Shot("atlas");
-        await Js("$t('#atlas').close();window.records()");
+        await Js("window.workPages.close();window.records()");
         await Until("$t('#records #goalMinutes')","archive and reading goal");
         await Shot("records");
         await Js("""
@@ -300,7 +403,7 @@ class DesktopTest
         await Until("$t('#records main').textContent.includes('新增 0 条摘录')","merge preview deduplicates notes");
         await Click("#records main .primary");
         await Until("$t('#records output').textContent.includes('已合并')","archive merge");
-        await Js("$t('#records').close()");
+        await Js("window.workPages.close()");
         await Click("#showStudio");
         await Until("$t('#studio .studio-preview')","local theme studio");
         await Shot("studio");
@@ -349,13 +452,22 @@ class DesktopTest
         await Click("#back");
         await Until("$t('#content h1')?.textContent.includes('夏季大三角')","return to long note");
         await Task.Delay(550);
-        await Js("$t('#scroller').scrollTop=375");
+        await Click("#editToolbar");
+        await Click("#toolbarChoices [data-tool=notes] input");
+        await Click("#applyBar");
+        await Js("$t('#scroller').dispatchEvent(new Event('wheel'));$t('#scroller').scrollTop=375");
         await Task.Delay(900);
         Console.WriteLine("progress "+await Js("$t('#scroller').scrollTop"));
         if(w.Errors.Count!=0)throw new Exception("unexpected errors");
+        // Exercise the same close/flush path used by a visible reader, while keeping the window off-screen.
+        w.ShowActivated=true;
+        var stopped=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        w.Closed+=(_,_)=>stopped.TrySetResult(true);
         w.Close();
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await StartReader(storage);
         await Until("$t('#content h1')?.textContent.includes('夏季大三角') && $t('#scroller').scrollTop>100 && document.documentElement.dataset.theme==='dark'","reopen position and theme");
+        await Until("reader.prefs.toolbar?.length===6 && reader.prefs.toolbar.at(-1)==='notes' && !$t('#readingTools [data-tool=notes]').hidden","saved toolbar preferences");
         await Click("#bookmarkTab");
         await Until("$t('#tree').innerText.includes('观测手记')","persisted bookmark");
         await Click("#openSettings");await Click("#clearRecords");await Click("#confirmClear");
