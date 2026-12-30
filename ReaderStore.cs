@@ -338,6 +338,12 @@ internal sealed partial class ReaderStore : IDisposable
                     if(m.Success&&int.TryParse(m.Groups[1].Value,out var n))order[name]=n;
                 }
                 return order;
+            case "compare":
+                var sourcePath=Param(data,"path");
+                if(!pages.ContainsKey(sourcePath)||!VaultFiles.IsNote(sourcePath))throw new IOException("请选择 Markdown 笔记。");
+                var text=current.Read(sourcePath);
+                if(text.Length>300_000)throw new IOException("对照最多支持每篇 30 万字符。");
+                return text;
             case "graph":
                 firstIndex?.GetAwaiter().GetResult();
                 return current.Links();

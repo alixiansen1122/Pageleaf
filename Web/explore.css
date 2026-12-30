@@ -1,0 +1,17 @@
+#preview{pointer-events:auto;max-height:min(420px,65vh)}
+#preview .prose{max-height:min(294px,42vh);overflow:auto;overscroll-behavior:contain}
+#preview nav{display:flex;gap:5px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+#preview nav button{display:block;padding:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;min-width:0}
+#preview nav button:nth-child(-n+2){flex:none}
+#content a.unvisited{text-decoration-style:dashed}
+#explore aside button{display:block;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere;padding:12px;background:none;border:none}
+#explore aside small{display:block;color:var(--quiet);margin-top:5px;font-size:12px}
+#explore aside button:is(:hover,[aria-pressed=true]){background:var(--rail);color:var(--accent)}
+#explore header label{white-space:nowrap;font-size:13px}
+#explore .pair-head,.compare-lines>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#explore .pair-head{position:sticky;top:0;background:var(--paper);padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:10px}
+#explore .pair-head strong{padding:0 10px;overflow-wrap:anywhere}
+.compare-lines span{padding:3px 11px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 Consolas,monospace;user-select:text;min-height:1.75em}
+.compare-lines span+span{border-left:1px solid var(--line)}
+.compare-lines .changed span:first-child:not(:empty){background:#ca76552b}
+.compare-lines .changed span:last-child:not(:empty){background:#439b7729}

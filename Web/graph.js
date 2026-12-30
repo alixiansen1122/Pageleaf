@@ -12,6 +12,7 @@
     '<aside><div id="pgLookup"><input id="pgQuery" type="search" autocomplete="off" placeholder="定位笔记…" aria-label="定位笔记"><div hidden id="pgResults"></div></div>',
     '<div class="pg-row"><select id="pgColor" aria-label="颜色"><option value="folder">按文件夹</option><option value="tag">按标签</option><option value="cluster">按聚类</option></select>',
     '<label><input id="pgHide" type="checkbox">隐藏孤点</label></div>',
+    '<div class="pg-row"><button id="pgPlay">回放</button><input id="pgTime" aria-label="按创建时间回放" type="range" min="1" max="100" value="100" style="min-width:0;width:100%"></div><small id="pgDate"></small>',
     '<div class="pg-row"><button id="pgRemember">记住视角</button><button id="pgRestore">还原视角</button></div>',
     '<div class="pg-row"><select aria-label="图谱导出" id="pgExport"><option value="png">PNG</option><option value="svg">SVG</option><option value="graphml">GraphML</option></select><button id="pgWrite">导出图谱</button></div><small id="pgSaved"></small>',
     '<article><small id="pgFolder"></small><h3 id="plGraphTitle"></h3><p id="pgText"></p><small id="pgLinks"></small><button id="pgOpen">打开阅读</button></article>',
@@ -76,12 +77,28 @@
       $('pgLegend').append(item);i++;
     }
   }
+  let sequence=[],timer;
+  function stop(){clearInterval(timer);timer=null;$('pgPlay').textContent='回放'}
+  $('pgPlay').onclick=()=>{
+    if(timer){stop();return}
+    if(+$('pgTime').value>=sequence.length)$('pgTime').value=1;
+    const speed=Math.max(1,Math.ceil(sequence.length/40));
+    $('pgPlay').textContent='暂停';build();
+    timer=setInterval(()=>{
+      $('pgTime').value=+$('pgTime').value+speed;build();
+      if(+$('pgTime').value>=sequence.length)stop();
+    },440);
+  };
+  $('pgTime').oninput=()=>{stop();build()};
   function build(){
     if(!focus)return;
     const all=mode==='local'?walk(focus,null,+$('pgDepth').value):Array.from(nodes.values());
-    const view=$('pgHide').checked?all.filter(n=>n.links.size):all;
+    const count=+$('pgTime').value;
+    const eligible=n=>n&&n.rank<count&&(!$('pgHide').checked||n.links.size);
+    $('pgDate').textContent=sequence.length?new Date(sequence[count-1].created).toLocaleDateString()+' · 建库顺序 '+count+' / '+sequence.length:'';
+    const view=all.filter(eligible);
     // Draw a bounded view of dense libraries while keeping the selection and its path.
-    const important=[...route.slice(0,1100),focus,dest].filter(n=>n&&(!$('pgHide').checked||n.links.size));
+    const important=[...route.slice(0,1100),focus,dest].filter(eligible);
     if(mode==='global'&&view.length>1200)view.sort((a,b)=>b.links.size-a.links.size);
     visible=Array.from(new Set([...important,...view.slice(0,1200)])).slice(0,1200);
     active++;edges=[];hover=null;
@@ -313,7 +330,7 @@
   $('pgExit').onclick=()=>dialog.close();
   new ResizeObserver(paint).observe(canvas);
   dialog.onclose=()=>{
-    epoch++;preview++;nodes.clear();visible=[];edges=[];route=[];
+    stop();sequence=[];epoch++;preview++;nodes.clear();visible=[];edges=[];route=[];
     focus=dest=start=hover=drag=null;
     for(const id of ['pgResults','pgRoute','plGraphTitle','pgText','pgFolder','pgLinks','pgLegend','pgInfo'])$(id).replaceChildren();
     $('pgQuery').value='';$('pgResults').hidden=true;canvas.title='';canvas.width=1;
@@ -342,6 +359,11 @@
           from.links.add(to);to.links.add(from);to.incoming++;
         }
       }
+      const dates=new Map(reader.vault.files.map(f=>[f.path,f.created||f.modified]));
+      sequence=Array.from(nodes.values());for(const n of sequence)n.created=dates.get(n.path);
+      sequence.sort((a,b)=>a.created-b.created||a.path.localeCompare(b.path));
+      sequence.forEach((n,i)=>n.rank=i);
+      $('pgTime').max=$('pgTime').value=sequence.length;$('pgTime').value=sequence.length;
       focus=nodes.get(reader.current?.path)||Array.from(nodes.values()).sort((a,b)=>b.incoming-a.incoming)[0];
       if(!focus){$('pgCount').textContent='当前库没有可显示的笔记';return}
       $('pgOpen').disabled=$('pgSet').disabled=$('pgLocal').disabled=false;

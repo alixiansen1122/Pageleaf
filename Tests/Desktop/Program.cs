@@ -255,6 +255,9 @@ class DesktopTest
         await Js("window.graph.open('global')");
         await Until("$t('#plGraph[open] #plGraphCanvas') && $t('#plGraphTitle')?.textContent.length>0","knowledge graph");
         await Shot("graph");
+        await Js("$t('#pgTime').value=1;$t('#pgTime').dispatchEvent(new Event('input'))");
+        await Until("$t('#pgDate').innerText.includes('顺序 1 /')","graph timeline");
+        await Js("$t('#pgTime').value=$t('#pgTime').max;$t('#pgTime').dispatchEvent(new Event('input'))");
         await Click("#plGraph3d");
         await Shot("graph3d");
         await Click("#pgSet");
@@ -401,6 +404,10 @@ class DesktopTest
         await TabsAndWindows();
         await Shot("reader");
         await Editions();
+        await Js("explore.open()");
+        await Until("$t('#explore .compare-lines .changed')","side by side Markdown differences");
+        await Click("#explore header input[type=checkbox]");
+        await Shot("compare");await Click("#deskBack");
         await Interface();
         await ReadingTools();
         await Js("window.atlas()");

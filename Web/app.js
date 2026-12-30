@@ -157,14 +157,15 @@
     controls.overflow(shelfMenu);
     for(const cmd of all('[data-command]',menu)){
       if(cmd.id==='customActions')continue;
-      cmd.hidden=shelfMenu&&['stack','style','local'].includes(cmd.dataset.command);
+      cmd.hidden=shelfMenu&&['stack','style','local','explore'].includes(cmd.dataset.command);
     }
     menu.style.right=Math.max(10,innerWidth-r.right)+'px';
     menu.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-menu.offsetHeight-10))+'px';
   }
   function invoke(cmd){
     hideTools();
-    if(cmd==='collection')window.collection.show();
+    if(cmd==='explore')window.explore.open();
+    else if(cmd==='collection')window.collection.show();
     else if(cmd==='palette')controls.palette();
     else if(cmd==='toolbar')controls.customize();
     else if(cmd==='bind')window.library.bind(shelf.directory());
@@ -696,6 +697,7 @@
       void article.offsetWidth;
       article.classList.add('turn-in');
     }
+    window.explore.decorate(article);
     emit('readerNote',note);
     if(isPdf)window.formatJump(article,opts.anchor);
     else if(opts.anchor&&!target)toast('已打开笔记，未找到指定标题或段落。');
@@ -775,7 +777,7 @@
     }
   });
   function hidePreview() {
-    clearTimeout(previewTimer);previewId++;$('preview').hidden=true;
+    clearTimeout(previewTimer);window.explore?.reset();previewId++;$('preview').hidden=true;
     $('preview').querySelector('.prose').replaceChildren();
   }
   article.addEventListener('pointerover',e=>{
@@ -787,6 +789,7 @@
         const note=await window.api('note',{path:link.dataset.path});
         if(token!==previewId||!link.isConnected||!link.matches(':hover'))return;
         const panel=$('preview'),body=panel.querySelector('.prose');
+        window.explore.preview(note);
         panel.querySelector('strong').textContent=note.title;
         const source=document.createElement('template');source.innerHTML=note.html;
         const target=targetFor(source.content,link.dataset.anchor);
@@ -802,7 +805,8 @@
           if(!node.matches('.frontmatter')&&!(node.tagName==='H1'&&normalize(node.textContent)===normalize(note.title)))body.append(node);
           node=next;
         }
-        if(!body.children.length)body.textContent='这篇笔记还没有正文。';
+        for(const node of body.querySelectorAll('[id]'))node.removeAttribute('id');
+        if(!body.textContent&&!body.children.length)body.textContent='这篇笔记还没有正文。';
         window.enhance(body);panel.hidden=false;
         const rect=link.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;
         panel.style.left=bounded(rect.left-12,12,innerWidth-w-12)+'px';
@@ -811,7 +815,9 @@
     },330);
   });
   article.addEventListener('pointerout',e=>{
-    const link=e.target.closest('a[data-path]');if(link&&!link.contains(e.relatedTarget))hidePreview();
+    const link=e.target.closest('a[data-path]');if(link&&!link.contains(e.relatedTarget)){
+      clearTimeout(previewTimer);previewTimer=setTimeout(()=>{if(!$('preview').matches(':hover,:focus-within'))hidePreview()},240);
+    }
   });
 
   // Full-vault search uses only plain text from the host.
@@ -980,7 +986,8 @@
     const key=e.key.toLowerCase(),control=e.ctrlKey&&!e.altKey;
     let action=null;
     if(key==='escape'){
-      if(!$('toolsMenu').hidden)action=hideTools;
+      if(!$('preview').hidden)action=hidePreview;
+      else if(!$('toolsMenu').hidden)action=hideTools;
       else if(!$('stylePanel').hidden)action=hideStyle;
       else if(!$('findBar').hidden)action=()=>{closeFind();scroller.focus()};
       else if(overlay)action=()=>{overlay='';layout()};
