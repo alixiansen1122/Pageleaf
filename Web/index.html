@@ -24,6 +24,8 @@
   <script defer src="reader-layout.js"></script>
   <link rel="stylesheet" href="desktop.css">
   <script defer src="desktop.js"></script>
+  <link rel="stylesheet" href="library.css">
+  <script defer src="library.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -124,6 +126,7 @@
       <div id="shelfBody" hidden>
         <div class="shelf-toolbar">
           <label class="filter" data-icon="search"><input type="text" id="bookFilter" aria-label="筛选书名" placeholder="筛选书名" autocomplete="off" spellcheck="false"></label>
+          <button class="text-btn" data-command="bind" data-icon="layers">成书</button>
           <button class="text-btn" id="bookFromDir" data-icon="book" title="按章节阅读当前文件夹">整目录阅读</button>
           <label class="order" data-icon="sort"><select id="bookOrder" aria-label="书架排序">
             <option value="read">最近阅读</option><option value="name">名称顺序</option>
@@ -167,6 +170,7 @@
   </dialog>
 
   <section id="toolsMenu" class="card" hidden>
+    <button data-command="bind" data-icon="book">编排与连续阅读</button>
     <button data-command="global" data-icon="network">全局图谱</button>
     <button data-command="local" data-icon="local">局部图谱</button>
     <hr>

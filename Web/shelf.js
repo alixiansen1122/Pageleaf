@@ -349,7 +349,7 @@
       attr(dot,'cx',Math.round(40+noise()*260));attr(dot,'cy',Math.round(118+noise()*241));
       attr(dot,'r',i%6?.75:1.4);$('stars').append(dot);
     }
-    return {reconcile,show,rebuild,syncChapter,isActive,refresh,
+    return {directory:()=>dir,reconcile,show,rebuild,syncChapter,isActive,refresh,
       chapter(value){if(value!==undefined)bookContext=value;return bookContext}};
   };
 })();

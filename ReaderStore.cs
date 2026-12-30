@@ -308,6 +308,17 @@ internal sealed class ReaderStore : IDisposable
         if(current==null||renderer==null)throw new InvalidOperationException("请先打开笔记库。");
         switch(method)
         {
+            case "chapterOrder":
+                var order=new Dictionary<string,int>();
+                foreach(var p in data.GetProperty("paths").EnumerateArray().Take(400)){
+                    var name=p.GetString()??"";
+                    if(!pages.ContainsKey(name))continue;
+                    var head=current.Excerpt(name,4096);
+                    if(!head.StartsWith("---",StringComparison.Ordinal))continue;
+                    var m=System.Text.RegularExpressions.Regex.Match(head.Split("\n---",2)[0],@"(?im)^(?:order|chapter|weight|序号|章节)\s*:\s*[""']?(\d+)");
+                    if(m.Success&&int.TryParse(m.Groups[1].Value,out var n))order[name]=n;
+                }
+                return order;
             case "graph":
                 firstIndex?.GetAwaiter().GetResult();
                 return current.Links();

@@ -151,7 +151,8 @@
   }
   function invoke(cmd){
     hideTools();
-    if(cmd==='global'||cmd==='local')window.graph.open(cmd);
+    if(cmd==='bind')window.library.bind(shelf.directory());
+    else if(cmd==='global'||cmd==='local')window.graph.open(cmd);
     else if(['notes','stats','review'].includes(cmd))window.study.open(cmd);
     else if(cmd==='leave')closeVault();
     else if(cmd==='settings')present('settingsBox');

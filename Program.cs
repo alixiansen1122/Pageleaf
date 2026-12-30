@@ -215,12 +215,12 @@ public sealed partial class ReaderWindow : Window
             {
                 if(uri.Host=="app.pageleaf.invalid" && staticFiles.TryGetValue(path,out string? file))
                     bytes=File.ReadAllBytes(file);
-                else if(uri.Host=="assets.pageleaf.invalid" && e.ResourceContext==CoreWebView2WebResourceContext.Image)
+                else if(uri.Host=="assets.pageleaf.invalid" && (e.ResourceContext==CoreWebView2WebResourceContext.Image||e.ResourceContext==CoreWebView2WebResourceContext.Fetch))
                     bytes=await Task.Run(()=>Store.Image(path));
             }
             if(!closed)
             {
-                var headers="Content-Type: "+Mime(path)+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: "+Policy;
+                var headers="Content-Type: "+Mime(path)+"\r\nAccess-Control-Allow-Origin: https://app.pageleaf.invalid\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: "+Policy;
                 e.Response=Web.CoreWebView2.Environment.CreateWebResourceResponse(bytes==null?null:new MemoryStream(bytes,false),
                     bytes==null?404:200,bytes==null?"Not Found":"OK",headers);
             }
@@ -258,6 +258,8 @@ public sealed partial class ReaderWindow : Window
                     value=Fonts.SystemFontFamilies.Select(f=>f.FamilyNames.Values.FirstOrDefault(n=>n.Any(c=>c>=0x4e00 && c<=0x9fff))??f.Source).Distinct().OrderBy(s=>s).ToArray();break;
                 case "cover":
                     value=ChooseCover();break;
+                case "publish":
+                    value=await Publish(data);break;
                 case "export":
                     value=Export(ReaderStore.Param(data,"text"));break;
                 case "updates":
