@@ -41,6 +41,8 @@
   <script defer src="explore.js"></script>
   <link rel="stylesheet" href="learn.css">
   <script defer src="learn.js"></script>
+  <link rel="stylesheet" href="workspace.css">
+  <script defer src="workspace.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -120,8 +122,7 @@
       </nav>
       <button id="collectionEntry" class="text-btn" data-icon="book" hidden>藏书馆</button>
       <nav id="shelfWork" aria-label="阅读工作区" hidden>
-        <button data-command="explore" data-icon="network">知识漫游与对照</button>
-    <button data-command="atlas" data-icon="local">知识地图</button>
+        <button data-command="atlas" data-icon="local">知识地图</button>
         <button data-command="notes" data-icon="pen">划线与批注</button>
         <button data-command="records" data-icon="stats">阅读档案</button>
       </nav>
@@ -231,6 +232,8 @@
     <button data-command="palette" data-icon="command">命令面板<kbd>Ctrl P</kbd></button>
     <button data-command="toolbar" data-icon="tune">自定义工具栏</button>
     <hr>
+    <button data-command="explore" data-icon="network">知识漫游与对照</button>
+    <button data-command="learning" data-icon="review">摘录集与复习计划</button>
     <button data-command="collection" data-icon="library">藏书馆</button>
     <button data-command="bind" data-icon="book">编排与连续阅读</button>
     <button data-command="global" data-icon="network">全局图谱</button>
@@ -266,6 +269,7 @@
       <button id="focus" class="icon" data-icon="expand" title="专注阅读 (F11)" aria-label="专注阅读"></button>
       </div>
       <span class="divider"></span>
+      <button id="deskToggle" class="icon" data-icon="grid" aria-pressed="false" title="阅读工作区" aria-label="阅读工作区"></button>
       <button id="readerTools" class="icon" data-icon="more" title="图谱、批注与更多工具" aria-label="更多工具" aria-expanded="false"></button>
       <button id="toggleRight" class="icon flip" data-icon="panel" title="大纲与反链 (Ctrl+Shift+B)" aria-label="大纲与反链"></button>
     </header>

@@ -374,5 +374,32 @@ window.createDesktop=(ui,host)=>{
     }
     render();
   }
-  return {reset,sync,persist,capture,open,newWindow,render,hideMenu,rename};
+  function snapshotWorkspace(){
+    capture();
+    return {current:tabs.indexOf(active),items:tabs.map(t=>({path:t.path,
+      ratio:t===active&&ui.current?ui.progress():t.position?.ratio,format:t.format}))};
+  }
+  async function restoreWorkspace(state){
+    if(!ui.vault||busy||host.loading()||!Array.isArray(state?.items))return false;
+    const restored=[];let target=null;
+    state.items.slice(0,80).forEach((item,i)=>{
+      if(!item||typeof item.path!=='string'||item.path&&!host.file(item.path))return;
+      const t=entry(item.path);
+      if(Number.isFinite(item.ratio))t.position={ratio:item.ratio};
+      if(Number.isFinite(item.format))t.format=item.format;
+      restored.push(t);if(i===state.current)target=t;
+    });
+    if(!target?.path)target=restored.find(t=>t.path);
+    if(!target){ui.toast('此工作区中的文件均已移动或删除。');return false}
+    busy=true;capture();
+    try{
+      await host.switchTab(target,()=>{
+        for(const t of tabs)remember(t);
+        tabs=restored;active=target;remembered='';
+      });
+      render();persist();return active===target;
+    }catch(e){fail(e);return false}
+    finally{busy=false}
+  }
+  return {reset,sync,persist,capture,open,newWindow,render,hideMenu,rename,snapshotWorkspace,restoreWorkspace};
 };

@@ -67,7 +67,20 @@ window.explore=(()=>{
       else if(j===m||i<n&&table[i+1][j]>=table[i][j+1])rows.push([a[i++],undefined]);
       else rows.push([undefined,b[j++]]);
     }
-    return rows;
+    // Show each replacement on one row instead of two disjoint runs of blank cells.
+    const aligned=[];
+    for(let k=0;k<rows.length;){
+      const [x,y]=rows[k];
+      if(x===y){aligned.push(rows[k++]);continue}
+      const left=[],right=[];
+      while(k<rows.length&&rows[k][0]!==rows[k][1]){
+        const [l,r]=rows[k++];
+        if(l!==undefined)left.push(l);
+        if(r!==undefined)right.push(r);
+      }
+      for(let t=0;t<Math.max(left.length,right.length);t++)aligned.push([left[t],right[t]]);
+    }
+    return aligned;
   }
   async function open(){
     const v=reader.vault,origin=reader.current?.path;
@@ -97,7 +110,7 @@ window.explore=(()=>{
         render=()=>{
           grid.replaceChildren();main.scrollTop=0;
           const view=only.checked?changed:rows;
-          out.textContent=changed.length+' 行增删 · '+(Math.max(a.length,b.length)>600?'按行号比较':'按上下文对齐');
+          out.textContent=changed.length+' 行差异 · '+(Math.max(a.length,b.length)>600?'按行号比较':'按上下文对齐');
           function chunk(start){
             const part=document.createDocumentFragment();
             for(const [l,r] of view.slice(start,start+450)){

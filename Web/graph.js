@@ -81,6 +81,7 @@
   function stop(){clearInterval(timer);timer=null;$('pgPlay').textContent='回放'}
   $('pgPlay').onclick=()=>{
     if(timer){stop();return}
+    if(!sequence.length)return;
     if(+$('pgTime').value>=sequence.length)$('pgTime').value=1;
     const speed=Math.max(1,Math.ceil(sequence.length/40));
     $('pgPlay').textContent='暂停';build();
@@ -363,7 +364,7 @@
       sequence=Array.from(nodes.values());for(const n of sequence)n.created=dates.get(n.path);
       sequence.sort((a,b)=>a.created-b.created||a.path.localeCompare(b.path));
       sequence.forEach((n,i)=>n.rank=i);
-      $('pgTime').max=$('pgTime').value=sequence.length;$('pgTime').value=sequence.length;
+      $('pgTime').max=Math.max(1,sequence.length);$('pgTime').value=sequence.length;
       focus=nodes.get(reader.current?.path)||Array.from(nodes.values()).sort((a,b)=>b.incoming-a.incoming)[0];
       if(!focus){$('pgCount').textContent='当前库没有可显示的笔记';return}
       $('pgOpen').disabled=$('pgSet').disabled=$('pgLocal').disabled=false;

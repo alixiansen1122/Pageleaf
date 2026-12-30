@@ -298,8 +298,9 @@
     const minPaper=stacked?936:prefs.layout==='double'?900:Math.min(760,Math.max(556,prefs.width*.8+48));
     const leftWidth=Math.min(.3*innerWidth,prefs.leftWidth||bounded(.19*innerWidth,228,280));
     const rightWidth=Math.min(.27*innerWidth,prefs.rightWidth||bounded(.17*innerWidth,204,258));
-    const flyLeft=trail||innerWidth<Math.max(820,minPaper+leftWidth);
-    const flyRight=trail||innerWidth<Math.max(1000,minPaper+rightWidth+(!flyLeft&&prefs.left?leftWidth:0));
+    const custom=$('workspace').classList.contains('desk-active');
+    const flyLeft=custom||trail||innerWidth<Math.max(820,minPaper+leftWidth);
+    const flyRight=custom||trail||innerWidth<Math.max(1000,minPaper+rightWidth+(!flyLeft&&prefs.left?leftWidth:0));
     $('reader').classList.toggle('fly-left',flyLeft);$('reader').classList.toggle('fly-right',flyRight);
     if(overlay==='left'&&!flyLeft || overlay==='right'&&!flyRight)overlay='';
     const left=flyLeft?overlay==='left':prefs.left,right=flyRight?overlay==='right':prefs.right;
@@ -525,7 +526,8 @@
     let idx=-1,limit=scroller.getBoundingClientRect().top+70;
     for(const [i,h] of headings.entries()){
       if(!h.getClientRects().length)continue;
-      if(pager.paged()?!pager.isBefore(h):h.getBoundingClientRect().top>limit)break;
+      if(pager.vertical()?h.getBoundingClientRect().right<article.getBoundingClientRect().left:
+          pager.paged()?!pager.isBefore(h):h.getBoundingClientRect().top>limit)break;
       idx=i;
     }
     if(idx<0&&headings.length)idx=0;

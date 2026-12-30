@@ -284,6 +284,7 @@
     ranges.clear();changedText.clear();
   }
   function paint() {
+    window.dispatchEvent(new Event('studyChanged'));
     clearRanges();if(!activePath||!state||!article.firstChild)return;
     const groups={};
     for(const m of marked()){
