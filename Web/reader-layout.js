@@ -33,8 +33,11 @@
       const availableWidth=Math.max(100,port.clientWidth);
       const side=Math.min(p.margin,Math.floor(availableWidth*.12));
       const height=Math.max(160,port.clientHeight-2*Math.min(p.margin,Math.floor(port.clientHeight*.12)));
-      const gap=Math.min(72,Math.max(24,side));
-      const width=Math.max(100,Math.min(availableWidth-2*side,p.width*cols+gap*(cols-1)));
+      const left=cols===2&&p.print.left?Math.min(availableWidth*.16,p.print.left):side;
+      const right=cols===2&&p.print.right?Math.min(availableWidth*.16,p.print.right):side;
+      const gap=cols===2&&p.print.gutter?p.print.gutter:Math.min(72,Math.max(24,side));
+      const width=Math.max(100,Math.min(availableWidth-left-right,p.width*cols+gap*(cols-1)));
+      paper.style.setProperty('--page-bias',(left-right)/2+'px');
       // Integer CSS column widths keep page offsets stable under Windows scaling.
       const aligned=Math.floor((width+gap)/cols)*cols-gap;
       paper.style.setProperty('--paper-gap',gap+'px');

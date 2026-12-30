@@ -93,7 +93,7 @@
   }
   const ui=window.reader={
     get vault(){return vault},get current(){return current},get prefs(){return prefs},get recent(){return recent},
-    go,toast,openVault,save,present,icon,layout,openLink,reveal,hideStyle,bookmark:toggleBookmark,
+    go,toast,openVault,save,present,icon,layout,updateStyle,fonts,openLink,reveal,hideStyle,bookmark:toggleBookmark,
     progress:()=>visibleProgress(),shelfVisible:()=>!$('home').hidden,scrolled:scrollUpdate,
     navigate:(path,opts)=>navigate(path,opts).catch(report),
     interrupt:()=>{restore=null;hidePreview()},
@@ -208,6 +208,8 @@
   function usePrefs(raw={}) {
     prefs={...defaults};
     prefs.toolbar=controls.validate(raw.toolbar);
+    prefs.print=window.printStyle.clean(raw.print);
+    prefs.editions=raw.editions||{};
     prefs.style=raw.style||'classic';prefs.pack=raw.pack||null;
     for(const side of ['leftWidth','rightWidth'])if(Number.isFinite(raw[side])&&raw[side])prefs[side]=bounded(raw[side],186,440);
     for(const k of ['resume','preview','left','right','quietTools','reduceMotion','restoreTabs'])if(typeof raw[k]==='boolean')prefs[k]=raw[k];
@@ -249,6 +251,7 @@
       field.nextElementSibling.textContent=prefs[k]+({margin:' px',width:' px',speed:' 档',paragraph:' em'}[k]||'');
     }
     $('resume').checked=prefs.resume;$('previewToggle').checked=prefs.preview;
+    window.printStyle.apply(prefs.print);
     if(current)pager.sync();
     pager.updateAuto();studio.apply();desktop.sync();controls.update();
   }
@@ -271,7 +274,7 @@
   });
   const changeSize=delta=>updateStyle({size:bounded(prefs.size+delta,12,42)});
   on('smaller',()=>changeSize(-1));on('larger',()=>changeSize(1));
-  on('resetStyle',()=>updateStyle(styleDefaults));
+  on('resetStyle',()=>updateStyle({...styleDefaults,print:window.printStyle.clean()}));
   $('resume').onchange=e=>updateStyle({resume:e.target.checked});
   $('previewToggle').onchange=e=>updateStyle({preview:e.target.checked});
   function hideStyle(){$('stylePanel').hidden=true;$('appearance').setAttribute('aria-expanded','false')}
@@ -786,9 +789,13 @@
         panel.querySelector('strong').textContent=note.title;
         const source=document.createElement('template');source.innerHTML=note.html;
         const target=targetFor(source.content,link.dataset.anchor);
+        if(target&&/^#?fn/.test(link.dataset.anchor)){
+          panel.querySelector('strong').textContent='脚注';
+          body.textContent=(target.closest('li')||target).textContent.replace(/↩.*$/,'').trim();
+        }
         let start=target;
         while(start&&start.parentNode!==source.content)start=start.parentElement;
-        let node=start||source.content.firstElementChild;
+        let node=body.textContent?null:start||source.content.firstElementChild;
         while(node&&body.children.length<5&&body.textContent.length<460){
           const next=node.nextElementSibling;
           if(!node.matches('.frontmatter')&&!(node.tagName==='H1'&&normalize(node.textContent)===normalize(note.title)))body.append(node);

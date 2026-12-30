@@ -64,6 +64,7 @@ window.createInterface=(ui,host)=>{
   register('local','局部图谱','local',page('local'),'',reading);
   register('bind','编排与连续阅读','book',page('bind'),'',inBook,'成书 章节 导出 PDF EPUB HTML');
   register('toolbar','自定义阅读工具栏','tune',customize,'',undefined,'排序 隐藏 按钮');
+  register('print','中文排版与方案','style',()=>window.printStyle.open(),'',reading,'字体 书斋 期刊 宣纸 字距');
   register('studio','外观与扩展包','style',page('studio'),'',undefined,'主题 配色');
   register('commands','扩展命令','layers',page('commands'),'',()=>!$('customActions').hidden);
   register('open','打开笔记库','folderOpen',()=>ui.openVault(),'Ctrl O');
@@ -149,7 +150,7 @@ window.createInterface=(ui,host)=>{
     else if(ctrl&&e.shiftKey&&key==='h'){e.preventDefault();work.close();host.goHome()}
   },true);
   const initial=['stackToggle','bookMark','openFind','appearance','focus'];
-  const tools=[...initial,'search','notes','atlas','records','review','stats','bind','global','local','auto','palette','settings'];
+  const tools=[...initial,'search','notes','atlas','records','review','stats','bind','global','local','auto','palette','settings','print'];
 
   const validate=value=>Array.isArray(value)?[...new Set(value.filter(k=>tools.includes(k)))]:initial.slice();
   const items=new Map();

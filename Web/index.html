@@ -33,6 +33,8 @@
   <script defer src="studio.js"></script>
   <link rel="stylesheet" href="interface.css">
   <script defer src="interface.js"></script>
+  <link rel="stylesheet" href="printstyle.css">
+  <script defer src="printstyle.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -341,6 +343,7 @@
       <button data-value="sans">黑体</button><button data-value="serif">宋体</button>
       <button data-value="kai">楷体</button><button data-value="custom">自选</button>
     </div></div>
+    <button type="button" id="typeStudio" class="row link-row" data-icon="tune">中文排版与方案</button>
     <label class="row" id="fontRow" hidden><span>本机字体</span>
       <input type="text" id="customFont" list="availableFonts" maxlength="96" autocomplete="off" placeholder="输入或选择字体"><datalist id="availableFonts"></datalist>
     </label>
