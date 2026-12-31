@@ -58,7 +58,7 @@ window.createInterface=(ui,host)=>{
   register('collection','藏书馆','library',page('collection'),'',inBook,'作者 年份 书架 书单 重复文件');
   register('atlas','知识地图与时间轴','local',page('atlas'),'',inBook,'孤立笔记 失效内链 标签');
   register('explore','知识漫游与对照','network',page('explore'),'',reading,'相关笔记 未读 差异 对比 路线');
-  register('desks','阅读工作区','grid',()=>desks.open(),'',reading,'研读 对读 面板 布局');
+  register('desks','阅读工作区','grid',()=>desks.open(),'',reading,'工作台 研读 对读 面板 布局 休闲阅读 知识探索 学术研究 学习复习');
   register('learning','摘录集与复习计划','review',()=>window.learn.open(),'',inBook,'专注计时 分类 Anki 学习');
   register('notes','划线与批注','pen',page('notes'),'',inBook,'摘录 高亮 标注 导出');
   register('records','阅读档案与备份','history',page('records'),'',inBook,'目标 海报 恢复 统计 CSV');

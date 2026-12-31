@@ -2,7 +2,7 @@
 window.desks=(()=>{
   const {el,button,panel}=library,$=id=>document.getElementById(id);
   const dock=$('workspace'),paper=$('paper');
-  const kinds={reference:'参考原文',links:'双链关系',marks:'本篇摘录',outline:'文章大纲',history:'最近阅读'};
+  const kinds={reference:'参考原文',links:'双链关系',marks:'本篇摘录',outline:'文章大纲',history:'最近阅读',navigator:'我的书库',relations:'局部图谱',inbox:'库内搜索',cards:'复习卡片',citations:'参考文献',tools:'阅读工具'};
   const sides={left:'左侧',right:'右侧',bottom:'下方'};
   const presets=[
     ['标准','目录和大纲',[]],
@@ -33,7 +33,7 @@ window.desks=(()=>{
   }
   function fit(){
     const side=panels.filter(p=>p.side!=='bottom');
-    const narrow=innerWidth<820,available=Math.max(0,innerWidth-(narrow?330:492));
+    const narrow=innerWidth<820,available=Math.max(0,innerWidth-Math.min(492,innerWidth*.49));
     const width=side.reduce((sum,p)=>sum+p.size,0)||1;
     const factor=Math.min(1,available/width);
     dock.classList.toggle('desk-narrow',narrow);
@@ -41,7 +41,8 @@ window.desks=(()=>{
     for(const [node,p] of descriptions){
       const bottom=narrow||p.side==='bottom';
       node.dataset.edge=bottom?'bottom':p.side;
-      node.style.setProperty('--panel-size',(narrow?Math.min(240,innerHeight*.32):bottom?Math.min(innerHeight*.43,p.size):p.size*factor)+'px');
+      const width=side.length===2?Math.min(available-156,Math.max(156,p.size*factor)):p.size*factor;
+      node.style.setProperty('--panel-size',(narrow?Math.min(240,innerHeight*.48/Math.max(1,panels.length)):bottom?Math.min(innerHeight*.43,p.size):width)+'px');
       const split=node.querySelector('.desk-split');
       split.setAttribute('aria-orientation',bottom?'horizontal':'vertical');
       split.setAttribute('aria-valuenow',Math.round(p.size));
@@ -92,7 +93,8 @@ window.desks=(()=>{
     let token=0;
     query.type='search';query.setAttribute('aria-label','查找参考笔记');query.placeholder='查找笔记、PDF 或 EPUB';
     const jump=textButton('↗','在主栏打开参考笔记',()=>reader.go(p.path));
-    select.append(query,jump,matches);matches.hidden=true;body.append(select,page);
+    const pop=textButton('⧉','在独立窗口对读',()=>desktop.newWindow(p.path,'',p.ratio||0));
+    select.append(query,jump,pop,matches);matches.hidden=true;body.append(select,page);
     async function render(path,anchor){
       const seq=++token;matches.hidden=true;query.value=map.get(path);query.title=path;
       try{
@@ -139,6 +141,7 @@ window.desks=(()=>{
     const row=(title,caption,fn)=>{
       const b=button(title,fn,'dock-link');if(caption)b.append(el('small',caption));body.append(b);
     };
+    if(workbench.content(p,body,listContent))return;
     if(p.kind==='marks'){
       body.append(button('整理摘录',()=>learn.open()),button('复习',()=>study.open('review')));
       const items=v.study.marks.filter(m=>m.path===n.path);
@@ -148,11 +151,10 @@ window.desks=(()=>{
       for(const node of $('outline').querySelectorAll('button'))row(node.textContent,'',()=>node.click());
       if(!body.children.length)body.append(el('p','这篇文章没有小标题。'));
     }else{
-      const labels=new Map(v.files.map(f=>[f.path,f.title]));
       const paths=(caption,values)=>{
-        const unique=Array.from(new Set(values)).filter(path=>labels.has(path)&&path!==n.path);
+        const unique=Array.from(new Set(values)).filter(path=>reader.file(path)&&path!==n.path);
         body.append(el('h4',caption+'　'+unique.length));
-        for(const path of unique.slice(0,100))row(labels.get(path),path,()=>reader.go(path));
+        for(const path of unique.slice(0,100))row(reader.file(path).title,path,()=>reader.go(path));
       };
       if(p.kind==='history')paths('阅读足迹',v.history);
       else{
@@ -200,13 +202,24 @@ window.desks=(()=>{
     return structuredClone((Array.isArray(items)?items:[]).filter(p=>{
       if(!p||!Object.hasOwn(kinds,p.kind)||!Object.hasOwn(sides,p.side)||used.has(p.side)||!Number.isFinite(p.size))return false;
       used.add(p.side);return true;
-    }).slice(0,2));
+    }).slice(0,3));
   }
   function open(){
     const v=reader.vault;if(!v||!current())return;
     workPages.close();reader.hideStyle();
     const {dlg,main,aside,foot,out}=panel('deskPicker','阅读工作区');
-    main.append(el('h3','选择布局'));
+    const choose=items=>{
+      active=true;
+      panels=items.map(([kind,side,size])=>({kind,side,size,path:kind==='reference'?firstOther():''}));
+      dlg.close();saveAndDraw();
+    };
+    const modes=el('nav',null,'desk-modes');
+    modes.setAttribute('aria-label','工作环境');
+    workbench.environments.forEach(([title,desc,items],i)=>{
+      const b=button('',()=>choose(items));b.dataset.environment=i;
+      b.append(el('strong',title),el('small',desc));modes.append(b);
+    });
+    main.append(el('h3','工作环境'),modes,el('h3','基础布局'));
     const grid=el('div',null,'desk-grid');
     presets.forEach(([name,desc,items],i)=>{
       const b=button('',()=>{dlg.close();apply(i)}),diagram=el('div',null,'mini-desk');
@@ -243,6 +256,8 @@ window.desks=(()=>{
       v.shelf.desks=saved=[desk,...saved];persist();name.value='';out.textContent='已保存';render();
     }
     name.onkeydown=e=>{if(e.key==='Enter')save()};
+    const edge=Object.keys(sides).find(k=>!panels.some(p=>p.side===k));
+    if(edge)foot.prepend(button('＋ 添加面板',()=>{dlg.close();active=true;panels.push({kind:'tools',side:edge,size:edge==='bottom'?210:270});saveAndDraw()}));
     foot.append(name,button('保存当前工作区',save,'primary'));render();reader.present('deskPicker');
   }
   window.addEventListener('readerVault',()=>{
@@ -252,8 +267,11 @@ window.desks=(()=>{
     if(!descriptions.size||!reader.current)draw();
     else for(const [node,p] of descriptions)if(p.kind!=='reference')listContent(p,node.querySelector('.dock-list'));
   });
+  window.addEventListener('bookmarksChanged',()=>{
+    for(const [node,p] of descriptions)if(p.kind==='navigator')listContent(p,node.querySelector('.dock-list'));
+  });
   window.addEventListener('studyChanged',()=>{
-    for(const [node,p] of descriptions)if(p.kind==='marks')listContent(p,node.querySelector('.dock-list'));
+    for(const [node,p] of descriptions)if(['marks','cards','tools'].includes(p.kind))listContent(p,node.querySelector('.dock-list'));
   });
   window.addEventListener('readerClose',()=>{active=false;panels=[];draw()});
   window.addEventListener('movedFiles',e=>{

@@ -3,6 +3,10 @@ window.paperColor=(()=>{
   const $=id=>document.getElementById(id),{el,button}=library;
   const sections={paper:['正文','#paper,#stackPane,.prior-column'],rail:['侧栏','#left,#right,#librarySide,.desk-panel'],chrome:['窗口','#caption,.topbar,#home,#desk']};
   const valid=c=>typeof c==='string'&&/^#[\da-f]{6}$/i.test(c);
+  function themeColor(key){
+    const base=getComputedStyle(document.documentElement).getPropertyValue(key==='rail'?'--rail':'--paper').trim();
+    return base.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i,'#$1$1$2$2$3$3').toUpperCase();
+  }
   const rgb=c=>c.slice(1).match(/../g).map(s=>parseInt(s,16));
   const hex=values=>'#'+values.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();
   function hsv(c){
@@ -32,36 +36,55 @@ window.paperColor=(()=>{
       quiet:readable(mix(ink,.59),4.5),faint:readable(mix(ink,.46),3),edge:mix(ink,.23),line:mix(ink,.14),select:mix(ink,.10),
       accent,active:accent,inset:mix(ink,.045),hover:mix(ink,.08),mark:mix('#FFAC38',.48)};
   }
+  const palette=new Map();
+  function paletteFor(c){
+    if(!palette.has(c)){
+      if(palette.size>=32)palette.delete(palette.keys().next().value);
+      palette.set(c,values(c));
+    }
+    return palette.get(c);
+  }
   let preview=null;
   function apply(prefs=reader.prefs){
     const colors=preview||prefs.surfaces||{};
     for(const [key,[,selector]] of Object.entries(sections)){
-      const c=colors[key],custom=valid(c),vars=custom?values(c):null;
+      const c=colors[key],custom=valid(c),vars=custom?paletteFor(c):null;
       for(const n of document.querySelectorAll(selector)){
-        n.toggleAttribute('data-tinted',custom);
+        if(custom?n.dataset.tinted===c:!n.dataset.surface)continue;
+        if(custom)n.dataset.tinted=c;else delete n.dataset.tinted;
+        if(custom)n.style.colorScheme=luminance(c)>.179?'light':'dark';
+        else if(n.dataset.surface)n.style.removeProperty('color-scheme');
         if(custom)for(const [k,val] of Object.entries(vars))n.style.setProperty('--'+k,val);
         else if(n.dataset.surface){
-          for(const k of Object.keys(values('#ffffff')))n.style.removeProperty('--'+k);
+          for(const k of Object.keys(paletteFor('#FFFFFF')))n.style.removeProperty('--'+k);
         }
         if(custom)n.dataset.surface=key;else delete n.dataset.surface;
       }
     }
+    const tinted=Object.keys(sections).some(k=>valid(colors[k]));
+    for(const b of document.querySelectorAll('.choices.themes [data-value]'))
+      b.setAttribute('aria-pressed',!tinted&&prefs.theme===b.dataset.value);
     for(const b of document.querySelectorAll('.color-entry')){
+      b.setAttribute('aria-pressed',tinted);
       const c=colors.paper;
-      const value=valid(c)?c:getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+      const value=valid(c)?c:themeColor('paper');
       b.querySelector('i').style.background=value;b.querySelector('code').textContent=value.toUpperCase();
     }
   }
   function open(){
     reader.hideStyle();
     if($('paperColors'))return;
+    const settings=$('settingsBox'),fromSettings=settings.open;
+    if(fromSettings)settings.close();
     const dialog=el('dialog');dialog.id='paperColors';dialog.setAttribute('aria-label','自定义背景色');
-    const draft=structuredClone(reader.prefs.surfaces||{}),favorites=(reader.prefs.swatches||[]).filter(valid).slice(0,10);
+    const draft={...reader.prefs.surfaces},favorites=(reader.prefs.swatches||[]).filter(valid).slice(0,10);
     let target='paper',hue,sat,val,done=false;
     const heading=el('header'),close=button('×',()=>dialog.close());close.setAttribute('aria-label','取消');
-    heading.append(el('strong','自定义背景色'),close);
+    const side=button('⇆',()=>dialog.classList.toggle('on-left'));
+    side.title='将调色器移到另一侧';side.setAttribute('aria-label',side.title);
+    heading.append(el('strong','自定义背景色'),side,close);
     const tabs=el('nav'),buttons={},pad=el('div',null,'color-field'),point=el('i'),controls=el('div',null,'color-scales');
-    const field=el('input'),chip=el('i'),sample=el('div',null,'color-sample'),rgbText=el('small');
+    const field=el('input'),chip=el('i'),sample=el('div',null,'color-sample'),rgbRow=el('div',null,'color-rgb');
     field.id='paperHex';field.spellcheck=false;field.maxLength=7;field.setAttribute('aria-label','十六进制色值');
     const history=el('div',null,'swatch-row'),codes=el('div',null,'color-codes'),actions=el('footer'),tie=el('input');
     tie.type='checkbox';const label=el('label');label.append(tie,' 同步到全部区域');
@@ -71,8 +94,18 @@ window.paperColor=(()=>{
       input.oninput=()=>{if(!i)hue=+input.value;else if(i===1)sat=+input.value/100;else val=+input.value/100;render(true)};
       row.append(el('span',name),input,number);controls.append(row);return input;
     });
+    const channels=['R','G','B'].map((id,i)=>{
+      const row=el('label',id),input=el('input');
+      input.type='number';input.min=0;input.max=255;input.required=true;input.id='paper'+id;
+      input.setAttribute('aria-label',['红色','绿色','蓝色'][i]+'分量，0 至 255');
+      input.oninput=()=>{
+        if(channels.some(n=>!n.validity.valid)){confirm.disabled=favorite.disabled=true;return}
+        set(hex(channels.map(n=>n.valueAsNumber)),true);
+      };
+      row.append(input);rgbRow.append(row);return input;
+    });
     function chosen(){
-      return valid(draft[target])?draft[target]:getComputedStyle(document.documentElement).getPropertyValue(target==='paper'?'--paper':'--rail').trim();
+      return valid(draft[target])?draft[target]:themeColor(target);
     }
     function render(edit=false,exact){
       const c=exact||color([hue,sat,val]);
@@ -84,9 +117,9 @@ window.paperColor=(()=>{
       range[1].style.background='linear-gradient(90deg,'+color([hue,0,val])+','+color([hue,1,val])+')';
       range[2].style.background='linear-gradient(90deg,#000,'+color([hue,sat,1])+')';
       [hue,sat*100,val*100].forEach((v,i)=>{range[i].value=Math.round(v);range[i].nextElementSibling.textContent=Math.round(v)+(i?'%':'°')});
-      const vars=values(c);sample.style.background=c;sample.style.color=vars.body;
-      chip.style.background=c;field.value=c;field.setCustomValidity('');rgbText.textContent='RGB  '+rgb(c).join('  ');
-      confirm.disabled=false;
+      const vars=paletteFor(c);sample.style.background=c;sample.style.color=vars.body;
+      chip.style.background=c;field.value=c;field.setCustomValidity('');rgb(c).forEach((v,i)=>{if(channels[i].valueAsNumber!==v)channels[i].value=v});
+      confirm.disabled=favorite.disabled=false;
     }
     function set(c,edit){
       [hue,sat,val]=hsv(valid(c)?c:'#FFFFFF');render(edit,valid(c)?c.toUpperCase():'#FFFFFF');
@@ -97,7 +130,7 @@ window.paperColor=(()=>{
     field.oninput=()=>{
       let c=field.value.trim().replace(/^#/,'');
       if(/^[a-f\d]{6}$/i.test(c))set('#'+c,true);
-      else{field.setCustomValidity('请输入六位十六进制颜色');confirm.disabled=true}
+      else{field.setCustomValidity('请输入六位十六进制颜色');confirm.disabled=favorite.disabled=true}
     };
     pad.append(point);
     function pick(e){
@@ -126,9 +159,12 @@ window.paperColor=(()=>{
     },'primary');
     const reset=button('跟随主题',()=>{if(tie.checked)for(const k in draft)delete draft[k];else delete draft[target];set(chosen(),false)});
     sample.append(el('strong','山间夜读'),el('span','夜色渐深，星光落在林间。'));
-    actions.append(reset,button('取消',()=>dialog.close()),confirm);codes.append(chip,field,rgbText,favorite);
-    dialog.append(heading,tabs,pad,controls,codes,history,sample,label,actions);
-    dialog.addEventListener('close',()=>{preview=null;dialog.remove();if(!done)apply()},{once:true});
+    actions.append(reset,button('取消',()=>dialog.close()),confirm);codes.append(chip,field,favorite);
+    dialog.append(heading,tabs,pad,controls,codes,rgbRow,history,sample,label,actions);
+    dialog.addEventListener('close',()=>{preview=null;dialog.remove();if(!done)apply();if(fromSettings)reader.present('settingsBox')},{once:true});
+    dialog.onkeydown=e=>{
+      if(e.key==='Enter'&&e.target.matches('#paperHex,.color-rgb input')){e.preventDefault();confirm.click()}
+    };
     document.body.append(dialog);set(chosen(),false);draw();dialog.showModal();
   }
   for(const group of document.querySelectorAll('.choices.themes')){

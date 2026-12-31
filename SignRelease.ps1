@@ -1,7 +1,7 @@
 # Requires PowerShell 7.4 or later and the release maintainer's Windows key.
 [CmdletBinding()]
 param(
-    [string]$Output = (Join-Path $PSScriptRoot '../outputs/Pageleaf-3.0'),
+    [string]$Output = (Join-Path $PSScriptRoot '../outputs/Pageleaf-4.0'),
     [string]$KeyName = 'Pageleaf.Release.Signing.1'
 )
 $ErrorActionPreference='Stop'

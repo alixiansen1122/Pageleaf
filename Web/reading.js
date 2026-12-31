@@ -7,7 +7,7 @@ window.flow=(()=>{
   const active=()=>reader.current&&!reader.shelfVisible()&&!body.querySelector('.pl-format')&&$('paper').dataset.mode==='scroll'&&!reader.prefs.print.vertical;
   let previous,frame,reset;
   function focus(n){
-    previous?.classList.remove('line-active');
+    if(previous!==n)previous?.classList.remove('line-active');
     previous=n;n?.classList.add('line-active');body.classList.toggle('flow-dim',!!n&&!!reader.prefs.flow.dim);
   }
   function follow(delta){
@@ -19,13 +19,13 @@ window.flow=(()=>{
   function update(){
     frame=0;if(!window.reader?.current)return;
     $('readingProgress').style.setProperty('--read-angle',(reader.progress()*360)+'deg');
-    if(!active()||!reader.prefs.flow.dim){focus(null);return}
+    if(!active()||!(reader.prefs.flow.dim||reader.prefs.flow.center)){focus(null);return}
     const r=port.getBoundingClientRect(),x=r.x+r.width/2;
     for(const dy of [0,24,-24,55,-55]){
       let n=document.elementFromPoint(x,r.y+r.height*.48+dy);
       if(!n||!body.contains(n)||n===body)continue;
       while(n&&n.parentElement!==body)n=n.parentElement;
-      if(n){focus(n);break}
+      if(n?.matches('h1,h2,h3,h4,p,ol,ul,blockquote,pre,table')){focus(n);return}
     }
   }
   const queue=()=>{if(!frame)frame=requestAnimationFrame(update)};

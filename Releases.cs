@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Pageleaf;
 
-// Network access is initiated only by a click in Settings. No user data leaves the reader.
+// Update checks are manual unless explicitly enabled at startup. No library data is sent.
 internal static class Releases
 {
     const string Repo="https://github.com/alixiansen1122/Pageleaf/releases/";
@@ -25,7 +25,7 @@ internal static class Releases
     static async Task<Manifest> Latest()
     {
         using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(22),MaxResponseContentBufferSize=65536};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pageleaf/3.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pageleaf/4.0");
         try{
             var data=await client.GetByteArrayAsync(Repo+"latest/download/manifest.json");
             var signature=await client.GetByteArrayAsync(Repo+"latest/download/manifest.sig");

@@ -33,13 +33,42 @@ window.library=(()=>{
     const book=el('div',null,'leaf-volume'),select=el('select');
     select.setAttribute('aria-label','章节顺序');
     for(const [id,name] of [['manual','上次编排'],['path','目录与编号'],['order','YAML 顺序'],['moc','当前笔记双链']])select.add(new Option(name,id));
-    const key='book:'+dir;let plan=v.shelf?.[key]||{};
-    if(plan.title)title.value=plan.title;
-    const map=new Map(all.map(f=>[f.path,f])),limit=400;
+    const limit=400,sort=new Intl.Collator('zh-CN',{numeric:true}).compare;
+    const paths=all.map(f=>f.path).sort(sort),groups=new Map([['',paths]]);
+    for(const path of paths){
+      const part=path.slice(dir?dir.length+1:0),i=part.indexOf('/');
+      if(i===-1)continue;
+      const name=part.slice(0,i);
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(path);
+    }
+    const folder=el('select'),volume=el('select');
+    folder.setAttribute('aria-label','章节目录');volume.setAttribute('aria-label','选择分卷');
+    for(const [k,list] of groups)folder.add(new Option((k||'全部目录')+' · '+list.length,k));
+    folder.hidden=groups.size===1;
+    let key,plan,scope;
+    function chooseVolume(){
+      const start=volume.selectedIndex*limit;
+      const set=groups.get(folder.value),pages=Math.ceil(set.length/limit);
+      scope=set.slice(start,start+limit);
+      const root=[dir,folder.value].filter(Boolean).join('/');
+      key='book:'+root+(start?':vol'+(volume.selectedIndex+1):'');
+      plan=v.shelf?.[key]||{};
+      title.value=plan.title||((root.split('/').pop()||v.name)+(pages>1?' · 第 '+(volume.selectedIndex+1)+' 卷':''));
+      select.value=plan.paths?'manual':'path';
+      return arrange();
+    }
+    function chooseFolder(){
+      const set=groups.get(folder.value);
+      volume.replaceChildren();
+      for(let i=0;i<set.length;i+=limit)volume.add(new Option('第 '+(i/limit+1)+' 卷  ·  '+(i+1)+'–'+Math.min(i+limit,set.length),String(i)));
+      volume.hidden=volume.length===1;
+      return chooseVolume();
+    }
     let chapters=[],generation=0,ready=false,words=0;
     main.append(book);dlg.showModal();
     function remember(){
-      if(!dlg.open||v!==reader.vault)return;
+      if(!ready||!dlg.open||v!==reader.vault)return;
       plan={title:title.value,paths:chapters.map(c=>c.path)};
       v.shelf={...v.shelf,[key]:plan};
       reader.save({shelf:v.shelf});
@@ -72,20 +101,22 @@ window.library=(()=>{
       if(!ready)return;
       const ratio=main.scrollTop/Math.max(1,main.scrollHeight-main.clientHeight);
       out.textContent=Math.round(ratio*100)+'%　·　剩余约 '+Math.ceil(words*(1-ratio)/420)+' 分钟'+
-        (all.length>limit?'　·　本册最多 400 章，请按目录分册':'');
+        (volume.length>1?'　·　第 '+(volume.selectedIndex+1)+' / '+volume.length+' 卷，导出当前卷':'');
       const current=chapters.findLastIndex(c=>c.node.getBoundingClientRect().top<=main.getBoundingClientRect().top+120);
       [...aside.children].forEach((row,i)=>row.classList.toggle('selected',i===current));
     }
     async function arrange(){
       const token=++generation;ready=false;
-      let paths=[...map.keys()].sort(new Intl.Collator('zh-CN',{numeric:true}).compare);
+      let paths=scope.slice();
+      const map=new Set(scope);
+      aside.replaceChildren();book.replaceChildren();
       if(select.value==='manual'&&plan.paths?.some(p=>map.has(p)))paths=plan.paths.filter(p=>map.has(p));
       if(select.value==='moc'){
         const links=Array.from(document.querySelectorAll('#content a[data-path]'),n=>n.dataset.path).filter(p=>map.has(p));
         if(!links.length){select.value='path';reader.toast('当前笔记没有指向此目录的双链，已按文件名编排。')}
         else paths=[...new Set(links)];
       }
-      paths=paths.slice(0,limit);
+      paths=[...new Set(paths)].slice(0,limit);
       chapters=[];words=0;
       try{
         for(const path of paths){
@@ -109,12 +140,13 @@ window.library=(()=>{
         }
         if(select.value==='order'){
           const order=await api('chapterOrder',{paths});
+          if(token!==generation||!dlg.open||v!==reader.vault)return;
           chapters.sort((a,b)=>(order[a.path]??Infinity)-(order[b.path]??Infinity));
         }
         if(token!==generation||!dlg.open)return;
         draw();chapters.forEach(c=>window.enhance(c.body));
         main.scrollTop=0;ready=true;status();remember();
-      }catch(e){out.textContent='无法编排此册。'+e.message}
+      }catch(e){if(token===generation)out.textContent='无法编排此册。'+e.message}
     }
     async function output(ext){
       if(!ready)return;
@@ -146,9 +178,10 @@ window.library=(()=>{
       const item=chapters.find(c=>c.path===a.dataset.path);
       if(item)item.node.scrollIntoView();else{dlg.close();reader.go(a.dataset.path)}
     };
-    title.onchange=()=>{draw();remember()};select.onchange=arrange;main.onscroll=status;
-    actions(title,select);foot.append(button('HTML',()=>output('html')),button('PDF',()=>output('pdf')),button('EPUB 纯文字',()=>output('epub'),'primary'));
-    await arrange();
+    title.onchange=()=>{if(ready){draw();remember()}};select.onchange=arrange;main.onscroll=status;
+    folder.onchange=chooseFolder;volume.onchange=chooseVolume;
+    actions(title,folder,volume,select);foot.append(button('HTML',()=>output('html')),button('PDF',()=>output('pdf')),button('EPUB 纯文字',()=>output('epub'),'primary'));
+    await chooseFolder();
   }
   return {el,panel,button,publish,bind};
 })();

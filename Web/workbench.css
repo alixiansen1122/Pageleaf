@@ -1,0 +1,32 @@
+.desk-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px;margin-bottom:24px}
+#deskPicker .desk-modes button{display:grid;gap:6px;text-align:left;align-content:start;border-color:var(--line);padding:12px 9px;white-space:normal}
+#deskPicker .desk-modes button:hover{background:var(--rail);border-color:var(--accent)}
+#deskPicker .desk-modes strong{color:var(--accent);font-weight:600}
+.bench-actions,.bench-tabs{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.bench-tabs{position:sticky;top:-10px;margin:-10px -5px 10px;padding:6px 2px;background:var(--rail);border-bottom:1px solid var(--line);z-index:1}
+.bench-tabs button[aria-pressed=true],.desk-panel button[aria-current=page]{background:var(--select);color:var(--active);font-weight:600}
+.bench-query{font:inherit;min-width:0;width:min(100%,320px);color:var(--ink);border-radius:5px;border:1px solid var(--edge);background:var(--paper);padding:6px 10px}
+.bench-card{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:14px;margin-top:12px;overflow-wrap:anywhere}
+.bench-card .st-front{font-size:16px;margin-block:10px;line-height:1.7}
+.bench-card small{color:var(--quiet)}
+.desk-panel[data-kind=navigator] .dock-link{font-size:13px;padding:7px 10px;margin:1px 0}
+.desk-panel[data-kind=relations] .dock-list>svg{display:block;width:100%;max-width:340px;margin:0 auto}
+.desk-panel [data-node]{fill:var(--quiet);font:12px var(--ui)}
+.desk-panel [data-node=center]{font-weight:600;fill:var(--accent)}
+.desk-panel [data-node=link]{cursor:pointer}
+.desk-panel [data-node=link]:hover{fill:var(--active)}
+.desk-panel [data-node] text{stroke:var(--rail);stroke-width:4px;paint-order:stroke}
+.desk-panel [data-node=center] circle{stroke:var(--select);stroke-width:8px;paint-order:stroke}
+.desk-panel[data-kind=relations] line{stroke:var(--edge);stroke-width:1.5}
+.desk-panel{container-type:inline-size}
+@container (max-width:205px){
+  .desk-panel .desk-grip{padding:0}
+  .desk-panel header button{width:21px;padding-inline:1px}
+  .desk-panel .dock-list{padding-inline:6px}
+  .desk-panel header select+select{width:42px}
+}
+@media(max-width:819px){
+  .desk-panel[data-edge=bottom]{min-width:100%}
+  .desk-narrow #paper{min-height:0}
+  .desk-narrow .desk-panel header{max-height:32px}
+}

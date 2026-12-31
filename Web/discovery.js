@@ -22,7 +22,7 @@ window.discovery=(()=>{
   filters.append(area,vault,save,stop);stop.hidden=true;
   $('searchHint').before(filters);$('results').after(preview);
   function clear(){
-    ++cancel;++hover;stop.hidden=true;preview.replaceChildren();rows=[];
+    ++cancel;++hover;stop.hidden=true;save.disabled=true;preview.replaceChildren();rows=[];
   }
   function reset(){
     clear();area.value='';vault.replaceChildren(new Option('当前库',''));
@@ -87,11 +87,13 @@ window.discovery=(()=>{
         }
         const pdf=await import('./lib/pdf.min.mjs'),base=new URL('lib/',document.baseURI).href;
         pdf.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
+        if(!running())break;
         const job=pdf.getDocument({url:JSON.parse(raw).url,isEvalSupported:false,enableXfa:false,disableAutoFetch:true,disableStream:true,cMapUrl:base+'cmaps/',cMapPacked:true});
         try{
           const book=await job.promise;
           for(let n=1;n<=book.numPages&&running();n++){
-            const page=await book.getPage(n),t=await page.getTextContent();page.cleanup();
+            const page=await book.getPage(n);if(!running()){page.cleanup();break}
+            const t=await page.getTextContent();page.cleanup();
             if(!running()||match(f,t.items.map(x=>x.str||'').join(''),n))break;
           }
         }finally{await job.destroy()}

@@ -163,6 +163,43 @@ internal static class Program
         Assert(vault.Search("取消刷新").Count == 0 && vault.Files().Count == 7, "cancel rolls back index and graph");
         vault.Index(default);
         Assert(vault.Search("取消刷新", 100).Count == 90, "successful retry");
+        SearchChecks(scratch);
+    }
+
+    private static void SearchChecks(string scratch)
+    {
+        string root=Path.Combine(scratch,"queries"),cache=Path.Combine(scratch,"query-cache");
+        Write(root,"星云.md","---\nauthor: 林晓\nyear: 2026\n---\n看见星云。[[观测记录]]\nAaBb🌟");
+        Write(root,"观测记录.md","星云在这里。星河、河岸、岸边。");
+        using var v=new Vault(root,cache);
+        v.Index(default);
+        var marks=new HashSet<string>{"星云.md"};
+        var comments=new Dictionary<string,string>{{"星云.md","复查照片"}};
+        Assert(v.Search("星云").First().Path=="星云.md","exact title first");
+        Assert(v.Search("aAbB🌟").Count==1,"mixed case and surrogate pairs");
+        Assert(v.Search("星河岸边").Count==0,"filter candidates must contain the full phrase");
+        Assert(v.Find("author:林晓 AND year:2026",marks).Single().Path=="星云.md","frontmatter filters");
+        Assert(v.Find("links:观测记录 AND is:orphan",marks).Count==1,"reference filters");
+        Assert(v.Find("comment:照片 AND is:read",marks,marks,comments).Count==1,"comment and read filters");
+        Assert(v.Find("near:观测纪录",marks).Count==1,"title edit distance");
+        Assert(v.Find("星云",marks).Count==2,"populate query cache");
+        Write(root,"观测记录.md","修订内容。");
+        v.Index(default);
+        Assert(v.Find("星云",marks).Count==1 && v.ParsedCount==1,"invalidate query cache on edit");
+
+        string many=Path.Combine(scratch,"resume");
+        for(int i=0;i<4200;i++)Write(many,$"样本{i}.md","断点测试");
+        using(var first=new Vault(many,cache)){
+            using var token=new CancellationTokenSource();
+            try{
+                first.Index(token.Token,n=>{if(n>=4160)token.Cancel();});
+                throw new InvalidOperationException("checkpoint cancellation not observed");
+            }catch(OperationCanceledException)when(token.IsCancellationRequested){}
+        }
+        using var second=new Vault(many,cache);
+        second.Index(default);
+        Assert(second.ParsedCount==104 && second.Files().Count==4200,"reopen after first complete 4096-note checkpoint");
+        Assert(second.Search("断点测试",4200).Count==4200,"checkpoint and remaining notes searchable");
     }
 
     private static void Benchmark(string scratch)

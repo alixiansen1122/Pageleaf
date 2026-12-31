@@ -23,7 +23,7 @@ window.papers=(()=>{
       return row;
     }).filter(x=>x.title);
   }
-  function open(){
+  function open(filePath){
     const v=reader.vault,{main,aside,out,actions,foot,dlg}=panel('references','文献与引用',true);
     const q=el('input'),style=el('select');q.placeholder='作者、题名、年份或 DOI';q.type='search';
     for(const s of ['GB/T 7714 简式','APA 简式'])style.add(new Option(s,s));
@@ -66,7 +66,8 @@ window.papers=(()=>{
       });b.title=f.path;aside.append(b);
     }
     main.append(el('h2','本地文献库'),el('p','选择库中的 BibTeX、RIS、Zotero 或 CSL JSON 文件。格式化结果用于整理初稿，投稿前请核对期刊、卷期和页码。'));
-    if(files.length===1)aside.firstChild.click();
+    if(filePath)Array.from(aside.children).find(b=>b.title===filePath)?.click();
+    else if(files.length===1)aside.firstChild.click();
   }
   function attach({box,bar,view,doc,show,data,now}){
     const v=reader.vault,path=data.path||reader.current.path,key='rectangles:'+path;

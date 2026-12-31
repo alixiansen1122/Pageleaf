@@ -162,6 +162,11 @@ public sealed partial class Vault : IDisposable
     {
         if(!File.Exists(_database))throw new IOException("该库还没有本机索引，请先打开一次。");
         using var db=Connect(true);using var tx=db.BeginTransaction(deferred:true);
+        using var schema=db.CreateCommand();
+        schema.Transaction=tx;
+        schema.CommandText="SELECT count(*) FROM pragma_table_info('notes') WHERE name='grams'";
+        if(Convert.ToInt32(schema.ExecuteScalar())==0)
+            throw new IOException("该库的本机索引需要升级，请先打开它一次。");
         var old=LoadMetadata(db,tx,token);
         searchable=old.Values.OrderByDescending(x=>x.Ticks).ToArray();
         _catalog=new Catalog(searchable,[],token);

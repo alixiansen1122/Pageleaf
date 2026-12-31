@@ -94,6 +94,12 @@
   const ui=window.reader={
     get vault(){return vault},get current(){return current},get prefs(){return prefs},get recent(){return recent},
     go,toast,openVault,save,present,icon,layout,updateStyle,fonts,openLink,reveal,hideStyle,bookmark:toggleBookmark,
+    file:path=>files.get(path),
+    folderNotes:path=>{
+      let node=treeRoot;
+      if(path)for(const name of path.split('/'))node=node?.folders.find(f=>f.label===name);
+      return node?.notes||[];
+    },
     progress:()=>visibleProgress(),shelfVisible:()=>!$('home').hidden,scrolled:scrollUpdate,
     navigate:(path,opts)=>navigate(path,opts).catch(report),
     interrupt:()=>{restore=null;hidePreview()},
@@ -615,6 +621,7 @@
     vault.bookmarks=marked?vault.bookmarks.filter(p=>p!==path):[path,...vault.bookmarks];
     save({bookmarkPath:path,marked:!marked});navState();
     if(tab==='bookmarks')renderTree();
+    emit('bookmarksChanged');
     toast(marked?'已取消收藏':'已加入收藏');
   }
   on('bookMark',()=>toggleBookmark());
